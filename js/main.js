@@ -3,7 +3,7 @@
 // 1. Canal seguro: el jugador confirma la entrega con los datos del audio del knob
 //    ("Aquí Águila, la entrega será en el muelle 4"): indicativo + muelle en el mapa.
 // 2. Paquete interceptado: ordena las letras de la etiqueta para descubrir el premio.
-// 3. Premio: la entrada del concierto y un botón para informar por WhatsApp.
+// 3. Premio: la entrada del concierto, cuenta atrás, calendario y el disco en Spotify.
 //
 // La respuesta no está en claro: se compara su SHA-256. El premio va en base64 para
 // que no se lea a simple vista en el código.
@@ -256,8 +256,24 @@
     entrada.querySelector(".l").textContent = p.lugar;
     entrada.querySelector("a").href = p.url;
 
-    const texto = `Cuartel, misión cumplida. He descifrado el paquete: entradas para ${p.artista}, ${p.fecha.toLowerCase()} en La Nau.`;
-    $("whatsapp").href = "https://wa.me/?text=" + encodeURIComponent(texto);
+    // Cuenta atrás hasta el concierto, por días del calendario local.
+    const hoy = new Date();
+    const dia = new Date(2027, 4, 13);
+    const faltan = Math.round((dia - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) / 86400000);
+    $("cuenta").textContent =
+      faltan > 1 ? `Faltan ${faltan} días para el concierto.` :
+      faltan === 1 ? "El concierto es mañana." :
+      faltan === 0 ? "El concierto es hoy." : "Misión archivada: el concierto ya pasó.";
+
+    // Reproductor oficial de Spotify con el disco; se carga solo al llegar al premio.
+    if (!$("reproductor").firstChild) {
+      const f = document.createElement("iframe");
+      f.src = "https://open.spotify.com/embed/album/6HgEnQIZFz2tLLJeJ8UZ7H?theme=0";
+      f.title = "Ojo de pez, de Yoly Saa, en Spotify";
+      f.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+      f.loading = "lazy";
+      $("reproductor").appendChild(f);
+    }
 
     mostrar("premio");
     confeti();
