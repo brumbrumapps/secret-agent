@@ -5,15 +5,59 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Secret Agent</title>
   <meta name="theme-color" content="#0b0f0c">
+  <meta name="robots" content="noindex">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
-  <main class="terminal">
+  <!-- Pantalla 1: confirmar la entrega con los datos del audio -->
+  <main id="canal" class="pantalla">
     <p class="label">// CANAL SEGURO</p>
     <h1>SECRET AGENT</h1>
-    <p id="mensaje" class="mensaje"></p>
-    <p class="cursor">_</p>
+    <p class="mensaje" id="intro"></p>
+
+    <form id="form" autocomplete="off">
+      <label for="indicativo">Indicativo del agente</label>
+      <input id="indicativo" name="indicativo" type="text" spellcheck="false" autocapitalize="characters" placeholder="_ _ _ _ _ _">
+
+      <p class="campo">Punto de entrega: toca el muelle en el mapa del puerto</p>
+      <svg id="puerto" viewBox="0 0 320 210" role="group" aria-label="Mapa del puerto con seis muelles">
+        <rect class="agua" x="0" y="0" width="320" height="210"/>
+        <path class="tierra" d="M0 0H320V46H0Z"/>
+        <text class="rotulo" x="160" y="28" text-anchor="middle">PUERTO · ZONA RESTRINGIDA</text>
+        <g id="muelles"></g>
+        <text class="rotulo dim" x="160" y="200" text-anchor="middle">AGUAS ABIERTAS</text>
+      </svg>
+      <p class="elegido" id="elegido">Ningún muelle marcado</p>
+
+      <button type="submit" id="transmitir">TRANSMITIR</button>
+      <p class="estado" id="estado" role="status"></p>
+    </form>
   </main>
+
+  <!-- Pantalla 2: paquete interceptado, adivinar el contenido -->
+  <main id="paquete" class="pantalla" hidden>
+    <p class="label">// ENTREGA CONFIRMADA</p>
+    <h1>PAQUETE<br>INTERCEPTADO</h1>
+    <p class="mensaje">El paquete lleva una etiqueta cifrada con las letras desordenadas. Ordénalas para saber qué contiene.</p>
+    <div class="huecos" id="huecos"></div>
+    <div class="fichas" id="fichas"></div>
+    <div class="acciones">
+      <button type="button" class="sec" id="borrar">BORRAR</button>
+      <button type="button" class="sec" id="pista">PEDIR PISTA</button>
+    </div>
+    <ul class="pistas" id="pistas"></ul>
+    <p class="estado" id="estado2" role="status"></p>
+  </main>
+
+  <!-- Pantalla 3: el premio -->
+  <main id="premio" class="pantalla" hidden>
+    <p class="label">// MISIÓN CUMPLIDA</p>
+    <p class="mensaje">Agente, el paquete era para ti.</p>
+    <div class="entrada" id="entrada"></div>
+    <a class="boton" id="whatsapp" target="_blank" rel="noopener">INFORMAR AL CUARTEL POR WHATSAPP</a>
+  </main>
+
+  <div id="confeti" aria-hidden="true"></div>
   <script src="/js/main.js"></script>
 </body>
 </html>

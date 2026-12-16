@@ -1,27 +1,157 @@
-* { box-sizing: border-box; margin: 0; padding: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+
+:root {
+  --bg: #0b0f0c;
+  --verde: #39ff88;
+  --tenue: #1f8a4c;
+  --rojo: #ff4d5e;
+  --papel: #f3efe4;
+}
 
 body {
   min-height: 100vh;
-  display: grid;
-  place-items: center;
-  background: #0b0f0c;
-  color: #39ff88;
+  background: var(--bg);
+  color: var(--verde);
   font-family: "Courier New", ui-monospace, monospace;
-  padding: 24px;
+  padding: 32px 20px 48px;
+  overflow-x: hidden;
 }
 
-.terminal {
+.pantalla {
   width: 100%;
-  max-width: 480px;
+  max-width: 460px;
+  margin: 0 auto;
   text-align: center;
 }
 
 .label { opacity: 0.6; font-size: 0.8rem; letter-spacing: 0.2em; margin-bottom: 12px; }
 
-h1 { font-size: 2.2rem; letter-spacing: 0.15em; margin-bottom: 24px; }
+h1 { font-size: 2.1rem; letter-spacing: 0.12em; line-height: 1.1; margin-bottom: 20px; }
 
-.mensaje { font-size: 1.1rem; line-height: 1.6; min-height: 3.2em; }
+.mensaje { font-size: 1.05rem; line-height: 1.6; min-height: 3.2em; margin-bottom: 24px; }
 
-.cursor { animation: parpadeo 1s steps(1) infinite; font-size: 1.4rem; }
+form { display: grid; gap: 10px; text-align: left; }
 
-@keyframes parpadeo { 50% { opacity: 0; } }
+label, .campo { font-size: 0.85rem; opacity: 0.8; letter-spacing: 0.05em; }
+
+input {
+  font: inherit;
+  font-size: 1.3rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  background: transparent;
+  color: var(--verde);
+  border: 1px solid var(--tenue);
+  border-radius: 6px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+input:focus, button:focus-visible, .muelle:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
+
+#puerto { width: 100%; height: auto; display: block; border: 1px solid var(--tenue); border-radius: 6px; }
+.agua { fill: #071b22; }
+.tierra { fill: #14251a; }
+.rotulo { fill: var(--verde); font-size: 10px; font-family: inherit; letter-spacing: 0.15em; }
+.dim { opacity: 0.4; }
+
+.muelle { cursor: pointer; }
+.muelle rect { fill: #1b3a29; stroke: var(--tenue); stroke-width: 1; transition: fill 0.2s; }
+.muelle text { fill: var(--verde); font-size: 11px; font-family: inherit; pointer-events: none; }
+.muelle:hover rect { fill: #24553a; }
+.muelle.activo rect { fill: var(--verde); }
+.muelle.activo text { fill: var(--bg); font-weight: bold; }
+
+.elegido { font-size: 0.9rem; opacity: 0.8; margin-bottom: 8px; }
+
+button, .boton {
+  font: inherit;
+  font-size: 1.05rem;
+  letter-spacing: 0.2em;
+  background: var(--verde);
+  color: var(--bg);
+  border: 0;
+  border-radius: 6px;
+  padding: 14px;
+  min-height: 48px;
+  cursor: pointer;
+  font-weight: bold;
+  text-decoration: none;
+  display: block;
+  text-align: center;
+}
+
+button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+button.sec { background: transparent; color: var(--verde); border: 1px solid var(--tenue); font-size: 0.85rem; padding: 10px; }
+
+.estado { min-height: 1.6em; text-align: center; margin-top: 8px; }
+.estado.error { color: var(--rojo); }
+
+/* Paquete: huecos y fichas del anagrama */
+.huecos { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; margin-bottom: 22px; }
+.palabra { display: flex; gap: 5px; }
+.hueco, .ficha {
+  width: 40px; height: 50px;
+  display: grid; place-items: center;
+  font-size: 1.5rem; font-weight: bold;
+  border-radius: 6px;
+}
+.hueco { border-bottom: 3px solid var(--tenue); }
+.hueco.lleno { border-color: var(--verde); }
+
+.fichas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 22px; }
+.ficha { background: #14251a; color: var(--verde); border: 1px solid var(--tenue); padding: 0; letter-spacing: 0; }
+.ficha.usada { visibility: hidden; }
+
+.acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+
+.pistas { list-style: none; text-align: left; display: grid; gap: 8px; }
+.pistas li { border-left: 3px solid var(--tenue); padding: 4px 10px; font-size: 0.95rem; }
+
+.temblor { animation: temblor 0.35s; }
+@keyframes temblor { 25% { transform: translateX(-8px); } 50% { transform: translateX(8px); } 75% { transform: translateX(-4px); } }
+
+/* Premio: la entrada del concierto */
+.entrada {
+  background: var(--papel);
+  color: #16130d;
+  border-radius: 10px;
+  padding: 26px 22px 22px;
+  margin: 8px 0 26px;
+  text-align: left;
+  position: relative;
+  transform: rotate(-1.5deg);
+  box-shadow: 0 10px 40px rgba(57, 255, 136, 0.18);
+  animation: aparecer 0.8s ease-out;
+}
+.entrada::before, .entrada::after {
+  content: ""; position: absolute; top: 50%; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--bg); transform: translateY(-50%);
+}
+.entrada::before { left: -11px; }
+.entrada::after { right: -11px; }
+.entrada .tipo { font-size: 0.75rem; letter-spacing: 0.25em; opacity: 0.6; }
+.entrada .artista { font-size: 2.4rem; font-weight: bold; line-height: 1.05; margin: 8px 0 4px; }
+.entrada .disco { font-size: 0.95rem; opacity: 0.7; margin-bottom: 16px; }
+.entrada dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 0.95rem; border-top: 2px dashed #b9b2a1; padding-top: 14px; }
+.entrada dt { opacity: 0.6; }
+.entrada a { color: #b3001b; font-weight: bold; }
+.sello {
+  position: absolute; top: 18px; right: 16px;
+  border: 3px solid #c8102e; color: #c8102e;
+  padding: 2px 8px; font-weight: bold; letter-spacing: 0.1em;
+  transform: rotate(8deg); font-size: 0.85rem;
+}
+
+@keyframes aparecer { from { opacity: 0; transform: rotate(-12deg) scale(0.6); } }
+
+#confeti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#confeti i { position: absolute; top: -12px; width: 8px; height: 14px; animation: caer linear forwards; }
+@keyframes caer { to { transform: translateY(110vh) rotate(720deg); } }
+
+[hidden] { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
