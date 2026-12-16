@@ -170,6 +170,7 @@
     const intento = elegidas.map((i) => fichas[i]).join("");
     if (intento === solucion) {
       guardar("premio");
+      musica.play(); // dentro del toque: el navegador permite el sonido
       estado("estado2", "Etiqueta descifrada.");
       setTimeout(abrirPremio, 900);
     } else {
@@ -207,11 +208,56 @@
   });
 
   function abrirPaquete() {
+    musica.preparar();
     fichas = barajar([...solucion]);
     elegidas = [];
     pintarPaquete();
     mostrar("paquete");
   }
+
+  // ---------- Música: disco en el reproductor oficial de Spotify ----------
+  //
+  // Se usa la API de iframes de Spotify para poder darle al play desde la página.
+  // Los navegadores solo dejan sonar audio tras un toque de la persona: se intenta al
+  // tocar la última letra del anagrama. Si el navegador no lo permite (Safari en iPhone
+  // suele bloquearlo), el reproductor parpadea para invitar a darle al play.
+
+  const musica = {
+    controlador: null,
+    pendiente: false,
+    cargando: false,
+
+    preparar() {
+      if (this.cargando) return;
+      this.cargando = true;
+      window.onSpotifyIframeApiReady = (api) => {
+        const hueco = document.createElement("div");
+        $("reproductor").appendChild(hueco);
+        api.createController(hueco, {
+          uri: "spotify:album:6HgEnQIZFz2tLLJeJ8UZ7H",
+          width: "100%",
+          height: 352,
+        }, (c) => {
+          this.controlador = c;
+          c.addListener("playback_update", (e) => {
+            const sonando = e.data && !e.data.isPaused && e.data.position > 0;
+            $("musica").classList.toggle("invita", !sonando);
+          });
+          c.addListener("ready", () => { if (this.pendiente) this.play(); });
+        });
+      };
+      const sc = document.createElement("script");
+      sc.src = "https://open.spotify.com/embed/iframe-api/v1";
+      sc.async = true;
+      document.body.appendChild(sc);
+    },
+
+    play() {
+      if (!this.controlador) { this.pendiente = true; return; }
+      this.pendiente = false;
+      try { this.controlador.play(); } catch (e) { /* bloqueado por el navegador */ }
+    },
+  };
 
   // ---------- Pantalla 3: premio ----------
 
@@ -265,15 +311,7 @@
       faltan === 1 ? "El concierto es mañana." :
       faltan === 0 ? "El concierto es hoy." : "Misión archivada: el concierto ya pasó.";
 
-    // Reproductor oficial de Spotify con el disco; se carga solo al llegar al premio.
-    if (!$("reproductor").firstChild) {
-      const f = document.createElement("iframe");
-      f.src = "https://open.spotify.com/embed/album/6HgEnQIZFz2tLLJeJ8UZ7H?theme=0";
-      f.title = "Ojo de pez, de Yoly Saa, en Spotify";
-      f.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
-      f.loading = "lazy";
-      $("reproductor").appendChild(f);
-    }
+    musica.preparar();
 
     mostrar("premio");
     confeti();
@@ -282,10 +320,25 @@
   // ---------- Arranque: continúa donde se quedó ----------
 
   // Abrir la web con #reiniciar borra el progreso (para probarla antes de la partida).
+  // Funciona al cargarla y también si se añade #reiniciar con la página ya abierta.
+  function reiniciar() {
+    try { localStorage.removeItem(PROGRESO); } catch (e) { /* sin almacenamiento */ }
+    location.replace(location.pathname);
+  }
   if (location.hash === "#reiniciar") {
     try { localStorage.removeItem(PROGRESO); } catch (e) { /* sin almacenamiento */ }
     history.replaceState(null, "", location.pathname);
   }
+  window.addEventListener("hashchange", () => { if (location.hash === "#reiniciar") reiniciar(); });
+
+  // Cinco toques seguidos en «// MISIÓN CUMPLIDA» también reinician (atajo para probar).
+  let toques = 0, ultimo = 0;
+  $("etiqueta-premio").addEventListener("click", () => {
+    const ahora = Date.now();
+    toques = ahora - ultimo < 600 ? toques + 1 : 1;
+    ultimo = ahora;
+    if (toques >= 5) reiniciar();
+  });
 
   dibujarMuelles();
   const fase = leer();
