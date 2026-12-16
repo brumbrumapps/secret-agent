@@ -104,10 +104,8 @@ button.sec { background: transparent; color: var(--verde); border: 1px solid var
 .ficha { background: #14251a; color: var(--verde); border: 1px solid var(--tenue); padding: 0; letter-spacing: 0; }
 .ficha.usada { visibility: hidden; }
 
-.acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.acciones { display: grid; max-width: 220px; margin: 0 auto 16px; }
 
-.pistas { list-style: none; text-align: left; display: grid; gap: 8px; }
-.pistas li { border-left: 3px solid var(--tenue); padding: 4px 10px; font-size: 0.95rem; }
 
 .temblor { animation: temblor 0.35s; }
 @keyframes temblor { 25% { transform: translateX(-8px); } 50% { transform: translateX(8px); } 75% { transform: translateX(-4px); } }

@@ -16,14 +16,8 @@
   const INTENTOS_ANTES_DE_BLOQUEO = 3;
   const SEGUNDOS_BLOQUEO = 30;
 
-  // Etiqueta del paquete: las palabras de la solución, y las pistas que se piden de una en una.
+  // Etiqueta del paquete: las palabras de la solución.
   const ETIQUETA = ["YOLY", "SAA"];
-  const PISTAS = [
-    "Es una artista, y canta.",
-    "Su último disco se llama «Ojo de Pez».",
-    "Actúa en La Nau, en Barcelona, el 13 de mayo de 2027.",
-    "La primera palabra empieza por Y y la segunda por S.",
-  ];
   const PREMIO = "eyJhcnRpc3RhIjoiWW9seSBTYWEiLCJmZWNoYSI6Ikp1ZXZlcyAxMyBkZSBtYXlvIGRlIDIwMjciLCJob3JhIjoiMjE6MzAgKHB1ZXJ0YXMgYSBsYXMgMjE6MDApIiwibHVnYXIiOiJMYSBOYXUgwrcgQy8gw4BsYWJhIDMwIMK3IEJhcmNlbG9uYSIsImRpc2NvIjoiT2pvIGRlIFBleiIsInVybCI6Imh0dHBzOi8vbGFuYXViYXJjZWxvbmEuZXMvYWdlbmRhL3lvbHktc2FhLTEzLTA1LTIwMjcvIn0=";
 
   const $ = (id) => document.getElementById(id);
@@ -137,7 +131,6 @@
   const solucion = ETIQUETA.join("");
   let elegidas = []; // índices de las fichas puestas en los huecos
   let fichas = [];
-  let pistasDadas = 0;
 
   function barajar(letras) {
     const a = [...letras];
@@ -197,14 +190,6 @@
     elegidas.pop();
     estado("estado2", "");
     pintarPaquete();
-  });
-
-  $("pista").addEventListener("click", () => {
-    if (pistasDadas >= PISTAS.length) return;
-    const li = document.createElement("li");
-    li.textContent = PISTAS[pistasDadas++];
-    $("pistas").appendChild(li);
-    if (pistasDadas >= PISTAS.length) $("pista").disabled = true;
   });
 
   function abrirPaquete() {

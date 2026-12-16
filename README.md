@@ -11,7 +11,7 @@ Cada push a `main` se despliega solo en la URL fija del proyecto en Vercel.
 ## Recorrido
 
 1. **Canal seguro**: indicativo del agente (Águila) y muelle de la entrega (4), los datos del audio del knob. Tres fallos bloquean el canal 30 s.
-2. **Paquete interceptado**: anagrama con el nombre de la artista, con pistas a petición.
+2. **Paquete interceptado**: anagrama con el nombre de la artista, sin pistas.
 3. **Premio**: la entrada del concierto, una cuenta atrás, un botón para añadirlo al calendario (`evento-la-nau.ics`) y el disco «Ojo de pez» en el reproductor de Spotify.
 
 El progreso se guarda en el navegador. Para empezar de cero:
