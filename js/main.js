@@ -2,7 +2,8 @@
 //
 // 1. Canal seguro: el jugador confirma la entrega con los datos del audio del knob
 //    ("Aquí Águila, la entrega será en el muelle 4"): indicativo + muelle en el mapa.
-// 2. Paquete interceptado: ordena las letras de la etiqueta para descubrir el premio.
+// 2. Videojuego (/juego/): en la clínica capilar hay una agente misteriosa que no recuerda
+//    quién es. Los informes de la caja fuerte revelan que es Yoly Saa, y te invita a su concierto.
 // 3. Premio: la entrada del concierto, cuenta atrás, calendario y el disco en Spotify.
 //
 // La respuesta no está en claro: se compara su SHA-256. El premio va en base64 para
@@ -16,12 +17,11 @@
   const INTENTOS_ANTES_DE_BLOQUEO = 3;
   const SEGUNDOS_BLOQUEO = 30;
 
-  // Etiqueta del paquete: las palabras de la solución.
-  const ETIQUETA = ["YOLY", "SAA"];
   const PREMIO = "eyJhcnRpc3RhIjoiWW9seSBTYWEiLCJmZWNoYSI6Ikp1ZXZlcyAxMyBkZSBtYXlvIGRlIDIwMjciLCJob3JhIjoiMjE6MzAgKHB1ZXJ0YXMgYSBsYXMgMjE6MDApIiwibHVnYXIiOiJMYSBOYXUgwrcgQy8gw4BsYWJhIDMwIMK3IEJhcmNlbG9uYSIsImRpc2NvIjoiT2pvIGRlIFBleiIsInVybCI6Imh0dHBzOi8vbGFuYXViYXJjZWxvbmEuZXMvYWdlbmRhL3lvbHktc2FhLTEzLTA1LTIwMjcvIn0=";
 
   const $ = (id) => document.getElementById(id);
-  const PROGRESO = "secret-agent-progreso";
+  const PROGRESO = "secret-agent-progreso";       // canal → juego → premio
+  const PARTIDA_JUEGO = "operacion-foliculo-save"; // partida guardada del videojuego
 
   function guardar(fase) {
     try { localStorage.setItem(PROGRESO, fase); } catch (e) { /* sin almacenamiento */ }
@@ -113,9 +113,9 @@
     estado("estado", "Transmitiendo…");
     const ok = (await sha256(`${indicativo}|${muelle}`)) === HASH_CLAVE;
     if (ok) {
-      estado("estado", "Identidad confirmada.");
-      guardar("paquete");
-      setTimeout(abrirPaquete, 900);
+      estado("estado", "Identidad confirmada. Abriendo la operación…");
+      guardar("juego");
+      setTimeout(() => location.assign("/juego/"), 1200);
       return;
     }
     fallos++;
@@ -126,86 +126,11 @@
     else estado("estado", "Datos incorrectos. El enemigo podría estar escuchando.", true);
   });
 
-  // ---------- Pantalla 2: paquete interceptado ----------
-
-  const solucion = ETIQUETA.join("");
-  let elegidas = []; // índices de las fichas puestas en los huecos
-  let fichas = [];
-
-  function barajar(letras) {
-    const a = [...letras];
-    do {
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-      }
-    } while (a.join("") === letras.join(""));
-    return a;
-  }
-
-  function pintarPaquete() {
-    let k = 0;
-    $("huecos").innerHTML = ETIQUETA.map((palabra) =>
-      '<span class="palabra">' +
-      [...palabra].map(() => {
-        const idx = elegidas[k++];
-        const letra = idx === undefined ? "" : fichas[idx];
-        return `<span class="hueco${letra ? " lleno" : ""}">${letra}</span>`;
-      }).join("") + "</span>"
-    ).join("");
-    $("fichas").innerHTML = fichas.map((l, i) =>
-      `<button type="button" class="ficha${elegidas.includes(i) ? " usada" : ""}" data-i="${i}">${l}</button>`
-    ).join("");
-  }
-
-  function comprobar() {
-    if (elegidas.length < solucion.length) return;
-    const intento = elegidas.map((i) => fichas[i]).join("");
-    if (intento === solucion) {
-      guardar("premio");
-      musica.play(); // dentro del toque: el navegador permite el sonido
-      estado("estado2", "Etiqueta descifrada.");
-      setTimeout(abrirPremio, 900);
-    } else {
-      estado("estado2", "Esa combinación no tiene sentido. Prueba otra vez.", true);
-      $("huecos").classList.remove("temblor");
-      void $("huecos").offsetWidth;
-      $("huecos").classList.add("temblor");
-      setTimeout(() => { elegidas = []; pintarPaquete(); }, 700);
-    }
-  }
-
-  $("fichas").addEventListener("click", (e) => {
-    const b = e.target.closest(".ficha");
-    if (!b || elegidas.length >= solucion.length) return;
-    const i = Number(b.dataset.i);
-    if (elegidas.includes(i)) return;
-    elegidas.push(i);
-    estado("estado2", "");
-    pintarPaquete();
-    comprobar();
-  });
-
-  $("borrar").addEventListener("click", () => {
-    elegidas.pop();
-    estado("estado2", "");
-    pintarPaquete();
-  });
-
-  function abrirPaquete() {
-    musica.preparar();
-    fichas = barajar([...solucion]);
-    elegidas = [];
-    pintarPaquete();
-    mostrar("paquete");
-  }
-
   // ---------- Música: disco en el reproductor oficial de Spotify ----------
   //
   // Se usa la API de iframes de Spotify para poder darle al play desde la página.
-  // Los navegadores solo dejan sonar audio tras un toque de la persona: se intenta al
-  // tocar la última letra del anagrama. Si el navegador no lo permite (Safari en iPhone
-  // suele bloquearlo), el reproductor parpadea para invitar a darle al play.
+  // Los navegadores solo dejan sonar audio tras un toque de la persona, así que el
+  // reproductor parpadea para invitar a darle al play.
 
   const musica = {
     controlador: null,
@@ -306,12 +231,18 @@
 
   // Abrir la web con #reiniciar borra el progreso (para probarla antes de la partida).
   // Funciona al cargarla y también si se añade #reiniciar con la página ya abierta.
+  function borrarProgreso() {
+    try {
+      localStorage.removeItem(PROGRESO);
+      localStorage.removeItem(PARTIDA_JUEGO);
+    } catch (e) { /* sin almacenamiento */ }
+  }
   function reiniciar() {
-    try { localStorage.removeItem(PROGRESO); } catch (e) { /* sin almacenamiento */ }
+    borrarProgreso();
     location.replace(location.pathname);
   }
   if (location.hash === "#reiniciar") {
-    try { localStorage.removeItem(PROGRESO); } catch (e) { /* sin almacenamiento */ }
+    borrarProgreso();
     history.replaceState(null, "", location.pathname);
   }
   window.addEventListener("hashchange", () => { if (location.hash === "#reiniciar") reiniciar(); });
@@ -327,7 +258,7 @@
 
   dibujarMuelles();
   const fase = leer();
-  if (fase === "premio") abrirPremio();
-  else if (fase === "paquete") abrirPaquete();
+  if (fase === "juego" || fase === "paquete") location.replace("/juego/"); // «paquete»: progreso antiguo
+  else if (fase === "premio") abrirPremio();
   else escribir($("intro"), INTRO);
 }

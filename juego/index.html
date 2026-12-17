@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d1714">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Operación Folículo</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body {
+    margin: 0; height: 100%; background: #0d1714; color: #e9f5ef;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  button { font-family: inherit; }
+  #app {
+    display: flex; flex-direction: column; align-items: center; height: 100dvh;
+    max-width: 520px; margin: 0 auto;
+    padding: max(6px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+  }
+  #hud {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    padding: 4px 2px 8px; font-size: 12px; letter-spacing: 2px; color: #7fe0b8;
+  }
+  #hud-digits { color: #f6d365; letter-spacing: 4px; }
+  #screen {
+    position: relative; width: min(100%, calc(100dvh - 290px)); aspect-ratio: 1;
+    border: 3px solid #2c4a40; border-radius: 8px; overflow: hidden; background: #000;
+    flex-shrink: 0;
+  }
+  canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+  #tag {
+    position: absolute; transform: translate(-50%, -100%); background: #0d1714e0; color: #fff;
+    font-size: 11px; padding: 2px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none;
+  }
+  #laugh {
+    position: absolute; transform: translate(-50%, -100%); background: #fff6a8; color: #7a4a00;
+    font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 10px; pointer-events: none;
+    white-space: nowrap; animation: wobble 0.25s steps(2) infinite;
+  }
+  @keyframes wobble { 50% { margin-top: -2px; } }
+  #dialog {
+    position: absolute; left: 6px; right: 6px; bottom: 6px; background: #fbfaf5; color: #1d2a26;
+    border: 3px solid #1d2a26; border-radius: 6px; padding: 8px 12px 20px; font-size: 15px;
+    line-height: 1.35; min-height: 32%; box-shadow: 0 0 0 2px #fbfaf5;
+  }
+  #dlg-name { font-weight: 700; color: #1f776c; font-size: 13px; margin-bottom: 3px; text-transform: uppercase; letter-spacing: 1px; }
+  #dlg-text { white-space: pre-line; }
+  #dlg-choices { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  #dlg-choices button {
+    text-align: left; font-size: 14px; padding: 7px 10px; border: 2px solid #1d2a26;
+    border-radius: 5px; background: #fff; color: #1d2a26;
+  }
+  #dlg-choices button.sel { background: #1d2a26; color: #fbfaf5; }
+  #dlg-next { position: absolute; right: 10px; bottom: 4px; font-size: 12px; animation: blink 0.8s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  #pad { flex: 1; width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 10px 6px 0; min-height: 190px; }
+  #dpad { display: grid; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 58px); }
+  #dpad button, #ab button {
+    border: none; background: #24382f; color: #9fd8bf; font-size: 20px; border-radius: 10px;
+    box-shadow: 0 4px 0 #142019; touch-action: none;
+  }
+  #dpad button.on, #ab button.on { transform: translateY(3px); box-shadow: 0 1px 0 #142019; background: #2f4a3e; }
+  #dpad .up { grid-area: 1 / 2; } #dpad .left { grid-area: 2 / 1; }
+  #dpad .right { grid-area: 2 / 3; } #dpad .down { grid-area: 3 / 2; }
+  #dpad .mid { grid-area: 2 / 2; background: #1b2b24; box-shadow: none; border-radius: 0; }
+  #ab { display: flex; gap: 14px; align-items: center; transform: rotate(-18deg); }
+  #ab button { width: 66px; height: 66px; border-radius: 50%; font-weight: 700; font-size: 22px; }
+  #btn-a { background: #b23a48 !important; color: #fff !important; box-shadow: 0 4px 0 #6d1f29 !important; margin-top: -40px; }
+  #btn-b { background: #3a5a8c !important; color: #fff !important; box-shadow: 0 4px 0 #22385a !important; }
+  .hint { width: 100%; text-align: center; font-size: 10px; color: #5f8a78; padding-top: 4px; }
+
+  .overlay {
+    position: fixed; inset: 0; background: #0d1714f2; display: flex; align-items: center; justify-content: center;
+    padding: 20px; z-index: 10; touch-action: pan-y;
+  }
+  .card {
+    width: 100%; max-width: 380px; max-height: 100%; overflow: auto; background: #13251f; border: 2px solid #2c4a40;
+    border-radius: 10px; padding: 22px; touch-action: pan-y;
+  }
+  .card h1 { font-size: 20px; letter-spacing: 3px; color: #7fe0b8; margin: 0 0 4px; text-align: center; }
+  .card h2 { font-size: 13px; letter-spacing: 2px; color: #7fe0b8; margin: 18px 0 8px; border-bottom: 1px solid #2c4a40; padding-bottom: 4px; }
+  .card p { font-size: 13px; line-height: 1.5; color: #c7ddd3; }
+  .sub { text-align: center; font-size: 11px; color: #5f8a78; letter-spacing: 2px; margin-bottom: 18px; }
+  .card label { display: block; font-size: 11px; letter-spacing: 1px; color: #8fb3a3; margin: 12px 0 4px; }
+  .card input {
+    width: 100%; padding: 11px; font-size: 16px; font-family: inherit; background: #0d1714; color: #e9f5ef;
+    border: 2px solid #2c4a40; border-radius: 6px; user-select: text; -webkit-user-select: text;
+  }
+  .btn {
+    display: block; width: 100%; margin-top: 14px; padding: 12px; font-size: 15px; font-weight: 700; letter-spacing: 1px;
+    background: #2a9d8f; color: #fff; border: none; border-radius: 6px;
+  }
+  .btn.ghost { background: transparent; border: 2px solid #2c4a40; color: #9fd8bf; }
+  .btn.danger { background: transparent; border: 2px solid #6d1f29; color: #f0a0a8; }
+  .err { color: #ff8a8a; font-size: 12px; min-height: 16px; margin-top: 8px; text-align: center; }
+  .logo { text-align: center; font-size: 46px; margin-bottom: 6px; }
+  .digits { display: flex; justify-content: center; gap: 10px; margin: 6px 0; }
+  .digits span {
+    width: 44px; height: 54px; display: flex; align-items: center; justify-content: center; font-size: 26px;
+    background: #0d1714; border: 2px solid #2c4a40; border-radius: 6px; color: #f6d365;
+  }
+  .list { list-style: none; padding: 0; margin: 0; font-size: 13px; }
+  .list li { padding: 6px 0; border-bottom: 1px dashed #24382f; color: #c7ddd3; }
+  .list li b { color: #e9f5ef; }
+  .list li small { display: block; color: #7d9f90; margin-top: 2px; }
+  .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+  .keys button { padding: 14px 0; font-size: 20px; background: #24382f; color: #e9f5ef; border: none; border-radius: 6px; }
+  .keys button.ok { background: #2a9d8f; }
+  .final { white-space: pre-line; text-align: center; font-size: 15px !important; color: #e9f5ef !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <span>OPERACIÓN FOLÍCULO</span>
+    <span id="hud-digits"></span>
+  </header>
+  <div id="screen">
+    <canvas id="cv" width="192" height="192"></canvas>
+    <div id="tag" hidden></div>
+    <div id="laugh" hidden></div>
+    <div id="dialog" hidden>
+      <div id="dlg-name"></div>
+      <div id="dlg-text"></div>
+      <div id="dlg-choices"></div>
+      <div id="dlg-next">▼</div>
+    </div>
+  </div>
+  <div id="pad">
+    <div id="dpad">
+      <button class="up" data-dir="up" aria-label="Arriba">▲</button>
+      <button class="left" data-dir="left" aria-label="Izquierda">◀</button>
+      <div class="mid"></div>
+      <button class="right" data-dir="right" aria-label="Derecha">▶</button>
+      <button class="down" data-dir="down" aria-label="Abajo">▼</button>
+    </div>
+    <div id="ab">
+      <button id="btn-b" aria-label="Libreta">B</button>
+      <button id="btn-a" aria-label="Hablar">A</button>
+    </div>
+  </div>
+  <div class="hint">A: hablar / examinar · B: libreta</div>
+</div>
+
+<div id="title" class="overlay" hidden>
+  <div class="card">
+    <div class="logo">💈</div>
+    <h1>OPERACIÓN FOLÍCULO</h1>
+    <div class="sub">UNA MISIÓN DE LA AGENTE AIARA</div>
+    <button class="btn" id="btn-continue" hidden>CONTINUAR</button>
+    <button class="btn" id="btn-new">NUEVA PARTIDA</button>
+  </div>
+</div>
+
+<div id="menu" class="overlay" hidden>
+  <div class="card">
+    <h1>LIBRETA</h1>
+    <div class="sub">ALTO SECRETO</div>
+    <h2>MISIÓN</h2>
+    <p id="menu-mission"></p>
+    <h2>COMBINACIÓN</h2>
+    <div class="digits" id="menu-digits"></div>
+    <h2>OBJETOS</h2>
+    <ul class="list" id="menu-items"></ul>
+    <h2>EXPEDIENTES DEL PERSONAL</h2>
+    <ul class="list" id="menu-people"></ul>
+    <button class="btn" id="menu-close">CERRAR</button>
+    <button class="btn danger" id="menu-reset">BORRAR PARTIDA</button>
+  </div>
+</div>
+
+<div id="keypad" class="overlay" hidden>
+  <div class="card">
+    <h1>CAJA FUERTE</h1>
+    <div class="sub">INTRODUCE LA COMBINACIÓN</div>
+    <div class="digits" id="kp-display"></div>
+    <div class="keys" id="kp-keys"></div>
+    <button class="btn ghost" id="kp-cancel">CANCELAR</button>
+  </div>
+</div>
+
+<div id="ending" class="overlay" hidden>
+  <div class="card">
+    <div class="logo">🎟️</div>
+    <h1 id="end-title"></h1>
+    <p class="final" id="end-text"></p>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   CONFIGURACIÓN: lo que se puede cambiar sin tocar el resto del juego
+   ===================================================================== */
+const CONFIG = {
+  // Combinación de la caja fuerte: Lulu da la 1ª cifra, Javi la 2ª, la Dra. Diana la 3ª y el Dr. Alonso la 4ª.
+  code: '4271',
+};
+
+const SAVE_KEY = 'operacion-foliculo-save';
+// Progreso de la web (compartido con /): canal → juego → premio.
+const PROGRESO = 'secret-agent-progreso';
+const leerProgreso = () => { try { return localStorage.getItem(PROGRESO); } catch (e) { return null; } };
+
+/* =====================================================================
+   MAPA DE LA CLÍNICA (cada carácter es una casilla de 16 x 16 px)
+   #  pared        .  suelo        D  puerta        L  puerta del laboratorio (tarjeta)
+   E  salida      P  planta       T  mesa/mostrador  B  sillón de tratamiento
+   H  estantería  M  aparato      S  lavacabezas     O  sofá
+   K  caja fuerte V  máquina de café  G  guitarra del Dr. Alonso
+   ===================================================================== */
+const MAP = [
+  '################################',
+  '#HHH..G.P.#HH....MMP#HHMMMHH.KP#',
+  '#.........#.........#..........#',
+  '#..TTT....#...TTT...#..TTTT....#',
+  '#.........#.........#..........#',
+  '#........B#B........#SS......MM#',
+  '#........B#B........#..........#',
+  '#P........#.......P.#P.........#',
+  '#####D#########D#########L######',
+  '#P............................P#',
+  '#..............................#',
+  '#..............................#',
+  '#####D############D######D######',
+  '#P.......P#HH..MMM..HH#V..HH..P#',
+  '#.TTTT....#...........#........#',
+  '#.........#.B..B..B...#.TT..TT.#',
+  '#OO.......#...........#........#',
+  '#.........#...........#........#',
+  '#OO.....P.#.B..B..B...#OOO.....#',
+  '#.........#...........#........#',
+  '#.........#SS.........#........#',
+  '#P......P.#...........#P.......#',
+  '#.........#P........MP#........#',
+  '#####E##########################',
+];
+const MAP_W = MAP[0].length, MAP_H = MAP.length, TILE = 16;
+const VIEW = 12;                       // casillas visibles en cada lado
+const SOLID = new Set('#PTBHMSOKVELG');
+
+function tileAt(x, y) {
+  if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return '#';
+  return MAP[y][x];
+}
+function roomOf(x, y) {
+  if (y <= 7) return x <= 10 ? 'alonso' : x <= 20 ? 'diana' : 'lab';
+  if (y <= 12) return 'pasillo';
+  return x <= 10 ? 'recepcion' : x <= 22 ? 'tratamientos' : 'descanso';
+}
+
+/* =====================================================================
+   ESTADO DE LA PARTIDA
+   ===================================================================== */
+const ITEM_NAMES = {
+  libreta: 'Libreta de espía',
+  peineta: 'Peineta de Lulu',
+  cafe: 'Café recién hecho',
+  pala: 'Pala de pádel del Dr. Alonso',
+  tarjeta: 'Tarjeta del laboratorio',
+  informes: 'Informes de la misión',
+};
+const ORDINAL = ['primera', 'segunda', 'tercera', 'cuarta'];
+
+let S;            // estado guardable
+function freshState() {
+  return { x: 5, y: 22, dir: 'up', f: {}, items: {}, digits: [null, null, null, null], met: {}, done: false };
+}
+function save() {
+  if (!S) return;
+  S.x = P.x; S.y = P.y; S.dir = P.dir;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+}
+function loadSave() {
+  try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; }
+}
+const has = id => !!S.items[id];
+const give = id => { S.items[id] = true; };
+const take = id => { delete S.items[id]; };
+const digitsFound = () => S.digits.filter(d => d !== null).length;
+
+/* =====================================================================
+   PERSONAJES
+   Cada uno tiene aspecto (pelo, ropa, gafas...), un rasgo para su expediente y su conversación.
+   ===================================================================== */
+const SCRUB = '#24272c', SCRUB_D = '#131518', COAT = '#f4f6f6', COAT_D = '#c3cdd0', PANTS = '#1b1d21';
+// Todo el equipo va con pijama negro; se les distingue por el pelo, la cara y el calzado.
+const tech = (hair, style, extra = {}) =>
+  Object.assign({ skin: '#f0c4a0', hair, style, top: SCRUB, topD: SCRUB_D, legs: PANTS, shoes: '#2b2b2b' }, extra);
+const doctor = (hair, style, extra = {}) =>
+  Object.assign({ skin: '#f0c4a0', hair, style, top: COAT, topD: COAT_D, legs: PANTS, shoes: '#2b2b2b', longSleeves: true, steth: true }, extra);
+
+const LOOK_AIARA = tech('#2a1a12', 'long', { skin: '#f1c7a5', shoes: '#f08a24' });
+
+// Lugares por los que va escapando el gato antes de dejarse atrapar.
+const CAT_SPOTS = [[29, 21], [7, 10], [19, 21]];
+const ROOM_NAMES = {
+  alonso: 'la consulta del Dr. Alonso', diana: 'la consulta de la Dra. Diana', lab: 'el laboratorio',
+  pasillo: 'el pasillo', recepcion: 'la recepción', tratamientos: 'la sala de tratamientos', descanso: 'la sala de descanso',
+};
+
+const NPCS = [
+  {
+    id: 'rosana', name: 'Rosana', role: 'Técnica capilar · tu contacto en la clínica',
+    trait: 'De Huesca. Le encanta el fútbol y no se pierde un plan: se conoce a todo el mundo.',
+    x: 3, y: 13, dir: 'down',
+    look: tech('#b48a5a', 'ponytail', { shoes: '#f2f2f2' }),
+    alert: () => !S.f.briefed,
+    async talk(me) {
+      if (!S.f.briefed) {
+        await say(me, '¡Aiara! Por fin. Ya sabes que yo me entero de todo... por eso el Cuartel General me ha hecho tu contacto.');
+        await say(me, 'Tenemos un caso rarísimo: esta mañana ha aparecido una agente en la sala de espera... y no recuerda quién es.');
+        await say(me, 'Los informes de la entrega del muelle 4 están en la caja fuerte del laboratorio. Ahí tiene que poner quién es ella.');
+        await say(me, 'El problema: alguien se ha colado y ha cambiado la combinación. Por suerte, cuatro compañeros vieron algo y cada uno recuerda una cifra.');
+        await say(me, 'Pero hoy van todos de cabeza: tendrás que echarles una mano para que te lo cuenten.');
+        await say(me, 'Ah, y el laboratorio se abre con tarjeta. El Dr. Alonso tiene una.');
+        await say(me, 'Toma esta libreta. Ahí apuntarás las cifras, los objetos y lo que sepas de cada uno. Ábrela con el botón B.');
+        S.f.briefed = true;
+        give('libreta');
+        await got('libreta');
+        return;
+      }
+      if (S.done) {
+        await say(me, '¡Lo has conseguido! Esto hay que celebrarlo: esta noche quedamos todos, ¿te apuntas?');
+        return say(me, 'Y el domingo, al fútbol. ¡Vamos, Huesca!');
+      }
+      const n = digitsFound();
+      if (n === 4) return say(me, '¡Tienes las cuatro cifras! Corre a la caja fuerte del laboratorio, arriba a la derecha.');
+      await say(me, 'Yo aquí, con un ojo en el mostrador y otro en los resultados del fútbol.');
+      if (!has('tarjeta') && S.digits[3] === null) await say(me, 'Recuerda: el Dr. Alonso tiene la tarjeta del laboratorio. Su consulta está arriba a la izquierda.');
+      await say(me, `Llevas ${n} de 4 cifras. Habla con todo el equipo: aquí siempre hay alguien que sabe algo.`);
+    },
+  },
+  {
+    id: 'alonso', name: 'Dr. Alonso', role: 'Médico',
+    trait: 'Juega al pádel y toca la guitarra. Si no está en la consulta, está en la pista.',
+    x: 4, y: 2, dir: 'down',
+    look: doctor('#2a1c14', 'curlylong', { skin: '#d9a77c', glasses: true, beard: true, shoes: '#2f3b55' }),
+    alert: () => has('pala'),
+    async talk(me) {
+      if (S.digits[3] !== null) return say(me, 'La caja fuerte está al fondo del laboratorio. Cuando acabes, ¿un partidito de pádel?');
+      if (has('pala')) {
+        take('pala');
+        await say(me, '¡Mi pala de pádel! Martín me la tenía secuestrada desde hace semanas.');
+        await say(me, 'Te debo una. Toma mi tarjeta: abre la puerta del laboratorio.');
+        give('tarjeta');
+        await got('tarjeta');
+        await say(me, 'Y apunta: cuando el intruso salió del laboratorio, le oí teclear. Tengo buen oído, que para algo toco la guitarra.');
+        await say(me, 'La última cifra sonó así...');
+        await giveDigit(3, me);
+        return;
+      }
+      S.f.alonsoAsked = true;
+      await say(me, 'Hola, Aiara. Perdona, ando un poco despistado: esta tarde tengo partido de pádel y no encuentro mi pala.');
+      await say(me, 'Creo que se la presté a alguien... pero no me acuerdo a quién. Si la encuentras, te lo agradeceré.');
+    },
+  },
+  {
+    id: 'diana', name: 'Dra. Diana', role: 'Médica',
+    trait: 'Colombiana. Le encanta poner a prueba a los nuevos con preguntas.',
+    x: 15, y: 2, dir: 'down',
+    look: doctor('#d6b06a', 'long', { skin: '#f3cfb0' }),
+    async talk(me) {
+      if (S.digits[2] !== null) return say(me, '¡Qué chévere trabajar contigo, parcera! Tienes buen ojo... capilar.');
+      await say(me, '¡Hola, Aiara! Antes de contarte nada, a ver cuánto sabes. ¡Hágale!');
+      const q1 = await ask(me, '¿Cuántos pelos perdemos de media al día?', ['Entre 5 y 10', 'Entre 50 y 100', 'Entre 500 y 1.000']);
+      if (q1 !== 1) {
+        await say(me, 'Uy, no, mija. Pregunta por la sala de tratamientos y vuelve a intentarlo.');
+        return;
+      }
+      const q2 = await ask(me, 'Bien. En una analítica, ¿qué valor miramos para saber cómo anda el hierro?', ['Colesterol', 'Ferritina', 'Glucosa']);
+      if (q2 !== 1) {
+        await say(me, 'Casi, pero no. Alba revisa todas las analíticas: ella te lo sabe explicar.');
+        return;
+      }
+      await say(me, '¡Bacano! Ahora sí: vi al intruso por la ventana de mi consulta mientras tecleaba.');
+      await say(me, 'Solo distinguí una cifra, la tercera.');
+      await giveDigit(2, me);
+    },
+  },
+  {
+    id: 'lulu', name: 'Lulu', role: 'Técnica capilar',
+    trait: 'Folclórica de corazón: le encantaría ser andaluza. ¡Olé!',
+    x: 13, y: 15, dir: 'down',
+    look: tech('#17100c', 'long', { shoes: '#f4b6c9', tattoo: true }),
+    alert: () => has('peineta'),
+    async talk(me) {
+      if (S.digits[0] !== null) return say(me, '¡Olé, olé y olé! Con mi peineta puesta ya soy otra. ¡Arsa!');
+      if (has('peineta')) {
+        take('peineta');
+        await say(me, '¡Ay, mi arma, mi peineta! ¡Qué alegría más grande!');
+        await say(me, 'Te cuento: esta mañana estaba ensayando unas sevillanas en el pasillo y el intruso pasó por mi lado con un papel.');
+        await say(me, 'Llevaba la primera cifra apuntada bien grande.');
+        await giveDigit(0, me);
+        return;
+      }
+      S.f.luluAsked = true;
+      await say(me, '¡Ay, Aiara, qué disgusto tengo! Yo tendría que haber nacido en Sevilla, ¿sabes?');
+      await say(me, 'Y encima no encuentro mi peineta. Se la presté a Julia para no sé qué viaje...');
+      await say(me, 'Tráemela y te cuento lo que vi esta mañana.');
+    },
+  },
+  {
+    id: 'julia', name: 'Julia', role: 'Técnica capilar',
+    trait: 'Le encanta viajar con su madre y con su hermano, el Tete, que también trabaja en la clínica.',
+    x: 13, y: 20, dir: 'right',
+    look: tech('#241812', 'bun', { skin: '#f6d2b5' }),
+    async talk(me) {
+      if (S.f.peinetaGiven) return say(me, 'El Tete dice que la próxima vez se viene él con la peineta. ¡Le queda fatal!');
+      if (!S.f.luluAsked) {
+        await say(me, '¡Hola! Estoy planeando el próximo viaje con mi madre y con el Tete.');
+        return say(me, 'El Tete es mi hermano. También trabaja aquí, pero hoy no le toca.');
+      }
+      S.f.peinetaGiven = true;
+      await say(me, '¿La peineta de Lulu? ¡Sí! Me la llevé de viaje con mi madre y el Tete. Salimos guapísimos en las fotos.');
+      await say(me, 'Devuélvesela tú, porfa, que yo no puedo dejar al paciente.');
+      give('peineta');
+      await got('peineta');
+    },
+  },
+  {
+    id: 'martin', name: 'Martín', role: 'Técnico capilar',
+    trait: 'Va a ser papá (si no lo es ya). Duerme poco y no suelta el móvil.',
+    x: 26, y: 14, dir: 'down',
+    look: tech('#1a120d', 'short', { skin: '#efc39d' }),
+    alert: () => has('cafe'),
+    async talk(me) {
+      if (S.f.palaGiven) return say(me, 'Gracias por el café. Y si suena mi móvil, ¡avísame, que puede ser lo del bebé!');
+      if (has('cafe')) {
+        take('cafe');
+        S.f.palaGiven = true;
+        await say(me, '¿Eso es café? ¡Me has salvado! Con lo del bebé no pego ojo.');
+        await say(me, 'Toma, a cambio: la pala de pádel del Dr. Alonso. Me la dejó hace semanas... y con el bebé, el pádel va a tener que esperar.');
+        give('pala');
+        await got('pala');
+        return;
+      }
+      await say(me, 'Zzz... ¡Ah! ¿Ha sonado el móvil? ¿Es lo del bebé? ...Ah, no. Perdona, Aiara.');
+      await say(me, 'Estoy que me caigo. Si alguien me trajera un café de la máquina, le daría lo que fuera.');
+    },
+  },
+  {
+    id: 'javi', name: 'Javi', role: 'Técnico capilar',
+    trait: 'Tiene mil anécdotas: el gato que se coló en el carro del cartero, las zapatillas varios números más pequeñas...',
+    x: 24, y: 9, dir: 'down',
+    look: tech('#120c09', 'short', { skin: '#d9a77c', beard: true }),
+    alert: () => S.f.catCaught && S.digits[1] === null,
+    async talk(me) {
+      if (S.digits[1] !== null) {
+        await say(me, '¿Te he contado lo de las zapatillas? Una vez me tuvieron que dejar unas varios números más pequeñas.');
+        return say(me, 'Me pasé el día andando como un pingüino. ¡No se lo deseo a nadie!');
+      }
+      if (S.f.catCaught) {
+        await say(me, '¡Lo has pillado! Ya lo dejo yo en la calle, que este no se me escapa en el carro de ningún cartero.');
+        await say(me, 'Te debo una. Esta mañana, persiguiendo al gato, me crucé con el intruso. Le vi la segunda cifra.');
+        await giveDigit(1, me);
+        return;
+      }
+      S.f.javiAsked = true;
+      await say(me, '¡Aiara! Se ha colado un gato en la clínica. ¡Otra vez!');
+      await say(me, 'La última vez que vi uno así se había metido en el carro del cartero. No me preguntes cómo.');
+      await say(me, 'Es rapidísimo. Si lo atrapas, te cuento algo que vi esta mañana.');
+    },
+  },
+  {
+    id: 'rodrigo', name: 'Rodrigo', role: 'Técnico capilar',
+    trait: 'Hermano del Dr. Alonso. Hombre de pocas palabras: cuando habla, conviene escucharle.',
+    x: 13, y: 17, dir: 'right',
+    look: tech('#2a1c14', 'curlylong', { skin: '#d9a77c' }),
+    async talk(me) {
+      if (S.f.alonsoAsked && !has('pala') && S.digits[3] === null) {
+        await say(me, '...');
+        await say(me, '¿La pala? Martín.');
+        return;
+      }
+      const lines = ['...', 'Hola.', 'Rodrigo. No Alonso.', '...'];
+      S.f.rodrigoTalks = (S.f.rodrigoTalks || 0) + 1;
+      await say(me, lines[(S.f.rodrigoTalks - 1) % lines.length]);
+    },
+  },
+  {
+    id: 'monica', name: 'Mónica', role: 'Técnica capilar',
+    trait: 'Muy risueña: su risa se oye a kilómetros.',
+    x: 19, y: 15, dir: 'down',
+    look: tech('#dcbd78', 'bob', { longSleeves: true }),
+    async talk(me) {
+      await say(me, '¡JAJAJAJA! ¡Ay, Aiara, perdona! Es que me río por todo.');
+      await say(me, 'Un paciente se ha asustado porque pierde unos 80 pelos al día. ¡Si entre 50 y 100 es lo normal! JAJAJA.');
+      if (S.f.javiAsked && !S.f.catCaught) await say(me, 'Y antes ha pasado un gato corriendo por aquí. ¡Javi iba detrás como loco! JAJAJA.');
+    },
+  },
+  {
+    id: 'alba', name: 'Alba', role: 'Técnica capilar · analíticas',
+    trait: 'Se encarga de revisar las analíticas. Nada se le escapa.',
+    x: 16, y: 18, dir: 'left',
+    look: tech('#d8b06a', 'bun', { skin: '#f6d2b5' }),
+    async talk(me) {
+      await say(me, 'Aquí me tienes, revisando analíticas. Hoy llevo veintitrés.');
+      await say(me, 'Lo primero que miro siempre es la ferritina: así sabemos cómo va el hierro, que es clave para el pelo.');
+      await say(me, 'La Dra. Diana siempre se lo pregunta a los nuevos. ¡Que no te pille!');
+    },
+  },
+  {
+    id: 'susana', name: 'Susana', role: 'Técnica capilar',
+    trait: 'La chamánica del grupo: cree en las energías y en el karma.',
+    x: 5, y: 18, dir: 'down', wander: 2,
+    look: tech('#6e4428', 'long', { shoes: '#ff5fb0' }),
+    async talk(me) {
+      await say(me, 'Respira, Aiara... Noto tu energía un poco revuelta hoy.');
+      if (S.f.javiAsked && !S.f.catCaught) {
+        const cat = NPCS.find(n => n.id === 'gato');
+        await say(me, `Siento una energía felina muy fuerte en ${ROOM_NAMES[roomOf(cat.x, cat.y)]}.`);
+      }
+      await say(me, 'El universo me susurra un orden: primero Lulu, luego Javi, después la Dra. Diana y por último el Dr. Alonso.');
+      await say(me, 'Ayuda a los demás, que el karma siempre lo devuelve.');
+    },
+  },
+  {
+    // La agente misteriosa: está en la sala de espera desde el principio y no recuerda quién es.
+    // Al abrir la caja fuerte, los informes revelan que es Yoly Saa y te invita a su concierto.
+    id: 'yoly',
+    get name() { return S.f.yolyKnown ? 'Yoly Saa' : '???'; },
+    get role() { return S.f.yolyKnown ? 'Cantante' : 'Agente misteriosa sin memoria'; },
+    get trait() {
+      return S.f.yolyKnown
+        ? 'Había venido a la clínica para invitarte a su concierto: 13 de mayo de 2027, La Nau, Barcelona.'
+        : 'No recuerda quién es. Tararea todo el rato una canción que no se le va de la cabeza.';
+    },
+    x: 7, y: 16, dir: 'down',
+    look: { skin: '#f1c7a5', hair: '#3a2416', style: 'long', top: '#b8935f', topD: '#8f6f45', legs: '#2b2b2b',
+            shoes: '#1a1a1a', longSleeves: true, shades: true, hat: '#2b2622' },
+    alert: () => S.f.briefed && !S.f.yolyMet,
+    async talk(me) {
+      if (S.f.yolyKnown) {
+        await say(me, '¡Gracias por devolverme la memoria, Aiara!');
+        return say(me, 'Nos vemos el 13 de mayo en La Nau. ¡No llegues tarde, agente!');
+      }
+      S.f.yolyMet = true;
+      await say(me, 'Hola... ¿Tú me conoces? Me he despertado en esta sala de espera y no recuerdo nada.');
+      await say(me, 'Ni siquiera mi nombre. Solo tengo una canción en la cabeza que no se me va... ♪ La-ra-ra ♪');
+      await say(me, 'Rosana dice que en la caja fuerte del laboratorio hay unos informes. Si los consigues, quizá sepamos quién soy.');
+    },
+  },
+  {
+    // Foli, el ratón de la clínica: se cuela por todas partes y te dice a quién te falta ayudar.
+    id: 'foli', name: 'Foli', role: 'Ratón de la clínica', mouse: true,
+    trait: 'Se llama así por los folículos. Como se cuela por todas partes, se entera de todo.',
+    x: 7, y: 5, dir: 'left', wander: 2,
+    async talk(me) {
+      if (S.f.javiAsked && !S.f.catCaught) {
+        await say(me, '¡Ñic! ¿Hay un GATO suelto por la clínica? ¡Yo de aquí no me muevo!');
+        return say(me, 'Si lo atrapas, avísame... ¡ñic!');
+      }
+      await say(me, '¡Ñic, ñic! Soy Foli, el ratón de la clínica. Me llamo así por los folículos, claro.');
+      if (S.f.catCaught) await say(me, '¡Gracias por echar al gato! Te debo una, agente.');
+      if (S.done) return say(me, '¡Ñic! Me he enterado de lo del concierto. ¿Me llevas en el bolsillo?');
+      const quien = ['Lulu', 'Javi', 'la Dra. Diana', 'el Dr. Alonso'];
+      const falta = S.digits.findIndex(d => d === null);
+      if (falta === -1) return say(me, 'Ya tienes las cuatro cifras. ¡Corre a la caja fuerte del laboratorio!');
+      await say(me, `Te cuento un secreto: la ${ORDINAL[falta]} cifra la sabe ${quien[falta]}. ¡Ñic!`);
+    },
+  },
+  {
+    id: 'gato', name: 'Gato', role: 'Intruso peludo', cat: true, hiddenFromFiles: true,
+    trait: '',
+    x: CAT_SPOTS[0][0], y: CAT_SPOTS[0][1], dir: 'left', wander: 1,
+    hidden: () => !!S.f.catCaught,
+    async talk(me) {
+      if (!S.f.javiAsked) return say('', '¡Miau! Un gato... ¿Qué hace un gato en una clínica capilar?');
+      const tries = (S.f.catTries || 0) + 1;
+      if (tries >= CAT_SPOTS.length) {
+        S.f.catCaught = true;
+        await say('', '¡Te lanzas a por él... y lo atrapas! El gato ronronea como si no hubiera pasado nada.');
+        return say('', 'Llévale la buena noticia a Javi.');
+      }
+      S.f.catTries = tries;
+      await say('', '¡Miau! El gato se te escurre entre las manos y sale disparado.');
+      placeCat();
+    },
+  },
+];
+
+function placeCat() {
+  const cat = NPCS.find(n => n.id === 'gato');
+  const [x, y] = CAT_SPOTS[Math.min(S.f.catTries || 0, CAT_SPOTS.length - 1)];
+  cat.x = cat.fx = cat.homeX = x;
+  cat.y = cat.fy = cat.homeY = y;
+  cat.t = 1;
+}
+
+const FLOOR_ITEMS = [];
+
+/* =====================================================================
+   MOVIMIENTO
+   ===================================================================== */
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const MOVE_MS = 150;
+const P = { x: 5, y: 22, dir: 'up', fx: 5, fy: 22, t: 1, step: 0 };
+
+function makeMover(o) { o.fx = o.x; o.fy = o.y; o.t = 1; o.step = 0; o.homeX = o.x; o.homeY = o.y; return o; }
+NPCS.forEach(makeMover);
+
+const isHere = n => !(n.hidden && n.hidden());
+function npcAt(x, y) { return NPCS.find(n => n.x === x && n.y === y && isHere(n)); }
+function itemAt(x, y) { return FLOOR_ITEMS.find(i => i.x === x && i.y === y && i.visible()); }
+function walkable(x, y) {
+  const t = tileAt(x, y);
+  if (t === 'L') return has('tarjeta');
+  return !SOLID.has(t);
+}
+function free(x, y) { return walkable(x, y) && !npcAt(x, y) && !itemAt(x, y) && !(P.x === x && P.y === y); }
+
+function startMove(m, dir) {
+  const [dx, dy] = DIRS[dir];
+  m.dir = dir;
+  m.fx = m.x; m.fy = m.y;
+  m.x += dx; m.y += dy;
+  m.t = 0;
+  m.step ^= 1;
+}
+
+/* =====================================================================
+   DIBUJO
+   ===================================================================== */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+let camX = 0, camY = 0;
+
+function rect(ox, oy, x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(ox + x, oy + y, w, h); }
+
+function floorColor(x, y) {
+  const room = roomOf(x, y), odd = (x + y) & 1;
+  if (room === 'tratamientos') return odd ? '#cde5dc' : '#d5ece4';
+  if (room === 'lab') return odd ? '#d4dee8' : '#dde6ee';
+  if (room === 'descanso') return odd ? '#e6d6bd' : '#eddfc8';
+  if (room === 'alonso' || room === 'diana') return odd ? '#e1e7e4' : '#e9eeeb';
+  return odd ? '#e2dccb' : '#e9e3d3';
+}
+
+function drawTile(ch, x, y, ox, oy, now) {
+  const r = (a, b, w, h, c) => rect(ox, oy, a, b, w, h, c);
+  if (ch === '#') {
+    const below = tileAt(x, y + 1);
+    r(0, 0, 16, 16, '#35525c');
+    r(0, 0, 16, 2, '#4d7480');
+    if (below !== '#' && below !== 'E' && below !== 'L' && below !== 'D' && y + 1 < MAP_H) {
+      r(0, 6, 16, 10, '#9bbcb8');
+      r(0, 6, 16, 1, '#7a9e9a');
+      r(0, 13, 16, 3, '#6f8f8a');
+    }
+    return;
+  }
+  r(0, 0, 16, 16, floorColor(x, Math.min(y, MAP_H - 2)));
+  switch (ch) {
+    case 'D':
+      r(1, 0, 14, 16, '#c9a27a'); r(2, 2, 12, 12, '#b98a5a');
+      break;
+    case 'L':
+      if (has('tarjeta')) { r(1, 0, 14, 16, '#9fd8bf'); r(2, 2, 12, 12, '#7fc2a6'); }
+      else { r(1, 0, 14, 16, '#7d2730'); r(2, 1, 12, 14, '#a33a45'); r(11, 7, 2, 3, now % 1000 < 500 ? '#ff5252' : '#5c1a20'); }
+      break;
+    case 'E':
+      r(0, 0, 16, 16, '#35525c'); r(1, 0, 14, 16, '#9fd3e6'); r(7, 0, 2, 16, '#5a8ea0'); r(1, 0, 14, 2, '#5a8ea0');
+      break;
+    case 'P':
+      r(5, 10, 6, 5, '#a0522d'); r(5, 10, 6, 1, '#7a3d20');
+      r(3, 3, 10, 7, '#2f8f4e'); r(5, 1, 6, 4, '#45b065'); r(2, 5, 3, 3, '#45b065'); r(11, 5, 3, 3, '#3a9d59');
+      break;
+    case 'T':
+      r(0, 2, 16, 11, '#9b6b43'); r(0, 2, 16, 3, '#b58357'); r(0, 13, 16, 2, '#6f4a2d');
+      break;
+    case 'B':
+      r(3, 9, 10, 6, '#3c3f44'); r(2, 5, 12, 6, '#f1efe6'); r(4, 1, 8, 5, '#f1efe6'); r(2, 5, 12, 1, '#c9c6bb'); r(6, 13, 4, 3, '#2b2d31');
+      break;
+    case 'H':
+      r(0, 0, 16, 15, '#8a6040'); r(1, 2, 14, 5, '#5e4029'); r(1, 9, 14, 5, '#5e4029');
+      ['#e76f51', '#2a9d8f', '#e9c46a', '#8ab17d', '#f4a261', '#264653'].forEach((c, i) => {
+        r(2 + (i % 3) * 4 + ((x * 7) % 2), i < 3 ? 3 : 10, 2, 4, c);
+      });
+      break;
+    case 'M':
+      r(2, 3, 12, 12, '#b0bec5'); r(2, 3, 12, 2, '#cfd8dc'); r(4, 6, 8, 4, '#1d3b3a'); r(5, 7, 4, 1, '#26c6a6');
+      r(11, 12, 2, 1, now % 1400 < 700 ? '#26c6a6' : '#455a64');
+      break;
+    case 'S':
+      r(1, 3, 14, 12, '#cfd8dc'); r(3, 5, 10, 6, '#90a4ae'); r(7, 2, 2, 4, '#78909c'); r(1, 3, 14, 1, '#eceff1');
+      break;
+    case 'O':
+      r(0, 3, 16, 12, '#7b5ea7'); r(0, 3, 16, 4, '#9277bf'); r(0, 13, 16, 2, '#5a4380');
+      break;
+    case 'K':
+      r(1, 1, 14, 14, S.done ? '#6b7a73' : '#4a4f55'); r(1, 1, 14, 2, '#6b7178'); r(3, 4, 10, 9, '#2f3338');
+      r(6, 6, 4, 4, '#c9c9c9'); r(7, 7, 2, 2, '#888');
+      r(11, 4, 1, 1, S.done ? '#26c6a6' : (now % 900 < 450 ? '#ff5252' : '#5c1a20'));
+      break;
+    case 'V':
+      r(2, 0, 12, 15, '#2d2d2d'); r(3, 2, 10, 4, '#4a4a4a'); r(4, 3, 3, 2, '#ff7043'); r(6, 9, 4, 4, '#111'); r(7, 10, 2, 3, '#f5f5f5');
+      break;
+    case 'G':
+      r(5, 15, 6, 1, '#444');
+      r(7, 0, 2, 8, '#6b4a2d'); r(6, 0, 4, 2, '#3b2a1a');
+      r(4, 8, 8, 7, '#c97c35'); r(5, 6, 6, 3, '#c97c35'); r(7, 10, 2, 2, '#3b2a1a'); r(4, 14, 8, 1, '#8a5122');
+      break;
+  }
+}
+
+function drawPerson(ox, oy, L, dir, frame) {
+  drawBody(ox, oy, L, dir, frame);
+  if (!L.hat) return;
+  // Sombrero de espía encima del pelo
+  oy -= 3;
+  const side = dir === 'left' || dir === 'right';
+  rect(ox, oy, side ? 2 : 2, -1, 12, 2, L.hat);
+  rect(ox, oy, 4, -4, 8, 3, L.hat);
+  rect(ox, oy, 4, -2, 8, 1, '#7a1f2b');
+}
+
+function drawBody(ox, oy, L, dir, frame) {
+  oy -= 3;
+  rect(ox, oy, 3, 16, 10, 2, 'rgba(0,0,0,.22)');
+  const side = dir === 'left' || dir === 'right';
+  const flip = dir === 'right';
+  const r = (x, y, w, h, c) => rect(ox, oy, flip ? 16 - x - w : x, y, w, h, c);
+  const H = L.hair, style = L.style;
+  // piernas y calzado
+  const h1 = frame === 1 ? 2 : 3, h2 = frame === 2 ? 2 : 3;
+  r(5, 12, 2, h1 - 1, L.legs); r(5, 11 + h1, 2, 1, L.shoes || '#222');
+  r(9, 12, 2, h2 - 1, L.legs); r(9, 11 + h2, 2, 1, L.shoes || '#222');
+  // cuerpo y brazos (manga corta salvo batas y chaquetas)
+  const arm = L.longSleeves ? L.topD : L.skin;
+  r(4, 7, 8, 6, L.top); r(4, 12, 8, 1, L.topD);
+  if (side) { r(7, 8, 2, 1, L.topD); r(7, 9, 2, 3, arm); r(7, 12, 2, 1, L.skin); }
+  else {
+    r(3, 8, 1, 1, L.topD); r(12, 8, 1, 1, L.topD);
+    r(3, 9, 1, 4, arm); r(12, 9, 1, 4, arm);
+    if (L.tattoo) r(3, 10, 1, 2, '#4a5a6e');
+  }
+  if (L.top === COAT && dir === 'down') r(7, 7, 2, 6, '#24272c');
+  if (L.steth && dir === 'down') { r(6, 7, 1, 3, '#37474f'); r(9, 7, 1, 3, '#37474f'); r(7, 10, 2, 1, '#37474f'); }
+  // cabeza
+  r(4, 1, 8, 7, L.skin);
+  // pelo
+  if (dir === 'up') {
+    r(3, 0, 10, 7, H);
+    if (style === 'long') r(3, 7, 10, 3, H);
+    if (style === 'bob') r(3, 7, 10, 1, H);
+    if (style === 'ponytail') r(7, 7, 2, 4, H);
+    if (style === 'bun') r(6, -2, 4, 3, H);
+    if (style === 'curly') { r(2, 0, 12, 6, H); r(3, -1, 10, 1, H); }
+    if (style === 'curlylong') { r(2, 0, 12, 10, H); r(3, -1, 10, 1, H); }
+    if (style === 'mohawk') r(7, -2, 2, 2, H);
+    return;
+  }
+  if (style === 'curly' || style === 'curlylong') { r(3, -1, 10, 3, H); r(2, 1, 2, 4, H); r(12, 1, 2, 4, H); }
+  else { r(4, 0, 8, 2, H); }
+  if (style === 'curlylong' && !side) { r(2, 1, 2, 8, H); r(12, 1, 2, 8, H); r(1, 4, 1, 4, H); r(14, 4, 1, 4, H); }
+  if (style === 'curlylong' && side) { r(9, 0, 5, 9, H); r(14, 3, 1, 5, H); }
+  if (style === 'mohawk') r(6, -2, 4, 2, H);
+  if (style === 'bun') r(6, -2, 4, 3, H);
+  if (!side) {
+    r(4, 2, 2, 1, H); r(10, 2, 2, 1, H);
+    if (style === 'long') { r(3, 1, 2, 9, H); r(11, 1, 2, 9, H); }
+    else if (style === 'bob') { r(3, 1, 2, 6, H); r(11, 1, 2, 6, H); }
+    else if (style !== 'curly' && style !== 'curlylong') { r(3, 1, 1, 3, H); r(12, 1, 1, 3, H); }
+    // cara
+    if (L.shades) { r(5, 4, 6, 2, '#111'); r(6, 4, 1, 1, '#666'); }
+    else { r(6, 4, 1, 2, '#2b2b2b'); r(9, 4, 1, 2, '#2b2b2b'); }
+    if (L.glasses) { r(5, 3, 3, 1, '#222'); r(8, 3, 3, 1, '#222'); }
+    if (L.beard) { r(4, 6, 8, 2, H); r(5, 8, 6, 1, H); }
+    else r(7, 6, 2, 1, '#c0756b');
+  } else {
+    r(9, 1, 4, 5, H);
+    if (style === 'long') r(9, 1, 4, 9, H);
+    if (style === 'bob') r(9, 1, 4, 7, H);
+    if (style === 'ponytail') r(12, 3, 2, 5, H);
+    if (style === 'bun') r(10, -1, 3, 3, H);
+    r(3, 5, 1, 1, L.skin);
+    if (L.shades) r(4, 4, 3, 2, '#111');
+    else r(5, 4, 1, 2, '#2b2b2b');
+    if (L.glasses) r(4, 3, 3, 1, '#222');
+    if (L.beard) r(4, 6, 5, 2, H);
+    else r(5, 6, 1, 1, '#c0756b');
+  }
+}
+
+function drawCat(ox, oy, dir, frame) {
+  const flip = dir === 'right';
+  const r = (x, y, w, h, c) => rect(ox, oy, flip ? 16 - x - w : x, y, w, h, c);
+  const O = '#e08a3c', D = '#b8692a';
+  r(3, 14, 10, 2, 'rgba(0,0,0,.22)');
+  r(5, 9, 8, 4, O); r(6, 10, 2, 1, D); r(9, 10, 2, 1, D);           // cuerpo con rayas
+  r(5, 13, 1, frame === 1 ? 1 : 2, O); r(11, 13, 1, frame === 2 ? 1 : 2, O);
+  r(12, 6, 2, 4, O); r(13, 5, 1, 2, O);                             // cola
+  r(2, 6, 5, 5, O); r(2, 5, 1, 2, O); r(5, 5, 1, 2, O);             // cabeza y orejas
+  r(3, 8, 1, 1, '#2b2b2b'); r(5, 8, 1, 1, '#2b2b2b'); r(4, 9, 1, 1, '#f48fb1');
+}
+
+function drawMouse(ox, oy, dir, frame) {
+  const flip = dir === 'right';
+  const r = (x, y, w, h, c) => rect(ox, oy, flip ? 16 - x - w : x, y, w, h, c);
+  const G = '#9e9e9e', D = '#757575';
+  r(4, 14, 8, 1, 'rgba(0,0,0,.22)');
+  r(6, 10, 6, 4, G); r(7, 10, 4, 1, '#bdbdbd');                     // cuerpo
+  r(6, 14, 1, frame === 1 ? 0 : 1, D); r(10, 14, 1, frame === 2 ? 0 : 1, D);
+  r(12, 12, 3, 1, '#f48fb1'); r(14, 10, 1, 2, '#f48fb1');           // cola
+  r(3, 10, 4, 3, G); r(2, 12, 1, 1, '#f48fb1');                     // cabeza y nariz
+  r(4, 8, 2, 2, G); r(4, 8, 1, 1, '#f8bbd0');                       // oreja
+  r(4, 11, 1, 1, '#212121');                                        // ojo
+}
+
+function moverFrame(m) { return m.t < 1 && m.t > 0.15 && m.t < 0.75 ? 1 + m.step : 0; }
+function drawPos(m) { const k = Math.min(1, m.t); return [(m.fx + (m.x - m.fx) * k) * TILE, (m.fy + (m.y - m.fy) * k) * TILE]; }
+
+function render(now) {
+  const [px, py] = drawPos(P);
+  const viewPx = VIEW * TILE;
+  camX = Math.round(Math.max(0, Math.min(MAP_W * TILE - viewPx, px + 8 - viewPx / 2)));
+  camY = Math.round(Math.max(0, Math.min(MAP_H * TILE - viewPx, py + 8 - viewPx / 2)));
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, viewPx, viewPx);
+  const tx0 = Math.floor(camX / TILE), ty0 = Math.floor(camY / TILE);
+  for (let y = ty0; y <= ty0 + VIEW; y++) {
+    for (let x = tx0; x <= tx0 + VIEW; x++) {
+      if (x >= MAP_W || y >= MAP_H) continue;
+      drawTile(tileAt(x, y), x, y, x * TILE - camX, y * TILE - camY, now);
+    }
+  }
+  // objetos en el suelo
+  FLOOR_ITEMS.forEach(it => {
+    if (!it.visible()) return;
+    const ox = it.x * TILE - camX, oy = it.y * TILE - camY;
+    rect(ox, oy, 4, 9, 8, 3, '#222'); rect(ox, oy, 4, 8, 8, 1, '#555');
+    const tw = Math.floor(now / 250) % 4;
+    const c = tw < 2 ? '#fff6a8' : '#ffffff';
+    rect(ox, oy, 7, 2 + (tw % 2), 1, 5, c); rect(ox, oy, 5, 4 + (tw % 2), 5, 1, c);
+  });
+  // personas, ordenadas por altura
+  const people = NPCS.filter(isHere).map(n => ({ m: n, look: n.look })).concat([{ m: P, look: LOOK_AIARA, me: true }]);
+  people.sort((a, b) => drawPos(a.m)[1] - drawPos(b.m)[1]);
+  people.forEach(({ m, look }) => {
+    const [x, y] = drawPos(m);
+    if (m.cat) drawCat(Math.round(x - camX), Math.round(y - camY), m.dir, moverFrame(m));
+    else if (m.mouse) drawMouse(Math.round(x - camX), Math.round(y - camY), m.dir, moverFrame(m));
+    else drawPerson(Math.round(x - camX), Math.round(y - camY), look, m.dir, moverFrame(m));
+    if (m.alert && !busy && m.alert() && Math.floor(now / 400) % 2 === 0) {
+      const ox = Math.round(x - camX), oy = Math.round(y - camY) - 3;
+      rect(ox, oy, 6, -10, 5, 8, '#fff'); rect(ox, oy, 5, -9, 7, 6, '#fff');
+      rect(ox, oy, 8, -9, 1, 4, '#e53935'); rect(ox, oy, 8, -4, 1, 1, '#e53935');
+    }
+  });
+  updateTag();
+  updateLaugh(now);
+}
+
+/* La risa de Mónica se oye desde cualquier parte: si no está en pantalla, aparece en el borde
+   que queda más cerca de ella, así sirve también de brújula. */
+const laughEl = document.getElementById('laugh');
+function updateLaugh(now) {
+  const m = NPCS.find(n => n.id === 'monica');
+  const [x, y] = drawPos(m);
+  const near = Math.abs(m.x - P.x) + Math.abs(m.y - P.y) <= 1;
+  const phase = now % 9000;
+  if (busy || overlayOpen() || near || phase > 1800) { laughEl.hidden = true; return; }
+  const view = VIEW * TILE;
+  const sx = (x - camX + 8) / view * 100, sy = (y - camY - 6) / view * 100;
+  laughEl.hidden = false;
+  laughEl.textContent = phase < 900 ? '¡JAJAJA!' : '¡JAJAJAJA!';
+  laughEl.style.left = Math.max(14, Math.min(86, sx)) + '%';
+  laughEl.style.top = Math.max(6, Math.min(90, sy)) + '%';
+}
+
+const tagEl = document.getElementById('tag');
+function facing() { const [dx, dy] = DIRS[P.dir]; return [P.x + dx, P.y + dy]; }
+function targetNpc() {
+  let [fx, fy] = facing();
+  let n = npcAt(fx, fy);
+  if (!n && tileAt(fx, fy) === 'T') { const [dx, dy] = DIRS[P.dir]; n = npcAt(fx + dx, fy + dy); }
+  return n;
+}
+function updateTag() {
+  const n = !busy && P.t >= 1 && targetNpc();
+  if (!n) { tagEl.hidden = true; return; }
+  const [x, y] = drawPos(n);
+  tagEl.hidden = false;
+  tagEl.textContent = n.name;
+  tagEl.style.left = ((x - camX + 8) / (VIEW * TILE) * 100) + '%';
+  // Si Aiara está encima, la etiqueta va debajo para no taparle la cara.
+  const below = P.y < n.y;
+  tagEl.style.transform = below ? 'translate(-50%, 0)' : 'translate(-50%, -100%)';
+  tagEl.style.top = ((y - camY + (below ? 16 : -4)) / (VIEW * TILE) * 100) + '%';
+}
+
+/* =====================================================================
+   DIÁLOGOS
+   ===================================================================== */
+const dlg = document.getElementById('dialog');
+const dlgName = document.getElementById('dlg-name');
+const dlgText = document.getElementById('dlg-text');
+const dlgChoices = document.getElementById('dlg-choices');
+const dlgNext = document.getElementById('dlg-next');
+let busy = false;
+let typing = null;        // { full, i, timer }
+let waitA = null;         // resolve que espera al botón A
+let choice = null;        // { buttons, sel, resolve }
+
+function typeText(text) {
+  return new Promise(resolve => {
+    dlgText.textContent = '';
+    dlgNext.hidden = true;
+    typing = { full: text, i: 0, resolve };
+    typing.timer = setInterval(() => {
+      typing.i += 1;
+      dlgText.textContent = text.slice(0, typing.i);
+      if (typing.i >= text.length) finishTyping();
+    }, 18);
+  });
+}
+function finishTyping() {
+  if (!typing) return;
+  clearInterval(typing.timer);
+  dlgText.textContent = typing.full;
+  const r = typing.resolve;
+  typing = null;
+  r();
+}
+
+async function say(who, text) {
+  const name = typeof who === 'string' ? who : who.name;
+  dlg.hidden = false;
+  dlgChoices.innerHTML = '';
+  dlgName.textContent = name;
+  dlgName.hidden = !name;
+  dlgText.style.fontStyle = name ? 'normal' : 'italic';
+  await typeText(text);
+  dlgNext.hidden = false;
+  await new Promise(r => { waitA = r; });
+  dlgNext.hidden = true;
+}
+
+async function ask(who, text, options) {
+  dlg.hidden = false;
+  dlgChoices.innerHTML = '';
+  dlgName.textContent = who.name || who;
+  dlgName.hidden = false;
+  dlgText.style.fontStyle = 'normal';
+  await typeText(text);
+  return new Promise(resolve => {
+    const buttons = options.map((o, i) => {
+      const b = document.createElement('button');
+      b.textContent = o;
+      b.addEventListener('click', e => { e.stopPropagation(); pick(i); });
+      dlgChoices.appendChild(b);
+      return b;
+    });
+    choice = { buttons, sel: 0, resolve };
+    markChoice();
+  });
+}
+function markChoice() { choice.buttons.forEach((b, i) => b.classList.toggle('sel', i === choice.sel)); }
+function pick(i) {
+  if (!choice) return;
+  const r = choice.resolve;
+  choice = null;
+  dlgChoices.innerHTML = '';
+  r(i);
+}
+
+async function got(id) {
+  await say('', `★ Has conseguido: ${ITEM_NAMES[id]}`);
+}
+async function giveDigit(i, who) {
+  S.digits[i] = CONFIG.code[i];
+  updateHud();
+  await say('', `★ ${who.name} te da la ${ORDINAL[i]} cifra: ${CONFIG.code[i]}`);
+}
+
+async function runScript(fn) {
+  if (busy) return;
+  busy = true;
+  held = null;
+  try { await fn(); }
+  finally {
+    dlg.hidden = true;
+    busy = false;
+    save();
+  }
+}
+
+/* =====================================================================
+   INTERACCIÓN
+   ===================================================================== */
+const DESCRIPTIONS = {
+  P: 'Una planta. Nada sospechoso... o eso parece.',
+  T: 'Una mesa llena de papeles y muestras de champú.',
+  B: 'Un sillón de tratamiento capilar. Muy cómodo, la verdad.',
+  H: 'Estanterías llenas de lociones, sérums y champús.',
+  M: 'Un aparato de diagnóstico capilar. Hace bip de vez en cuando.',
+  S: 'Un lavacabezas. Huele a champú de menta.',
+  O: 'Un sofá de la sala de espera.',
+  G: 'La guitarra del Dr. Alonso. Entre consulta y consulta, algún acorde cae.',
+};
+
+function interact() {
+  const [fx, fy] = facing();
+  const n = targetNpc();
+  if (n) {
+    const back = { up: 'down', down: 'up', left: 'right', right: 'left' };
+    n.dir = back[P.dir];
+    S.met[n.id] = true;
+    return runScript(async () => {
+      if (!S.f.briefed && n.id !== 'rosana') {
+        await say(n, '¡Hola! ¿Eres la nueva? Pasa primero por recepción: Rosana te está esperando.');
+        return;
+      }
+      await n.talk(n);
+    });
+  }
+  const it = itemAt(fx, fy);
+  if (it) {
+    return runScript(async () => {
+      S.f.peineTaken = true;
+      give(it.id);
+      await say('', 'Hay algo brillando en el suelo...');
+      await got(it.id);
+    });
+  }
+  const t = tileAt(fx, fy);
+  if (t === 'K') return runScript(useSafe);
+  if (t === 'V') return runScript(useCoffee);
+  if (t === 'L') return runScript(() => say('', 'La puerta del laboratorio está cerrada. Hace falta una tarjeta de acceso.'));
+  if (t === 'E') {
+    return runScript(() => say('', S.done
+      ? 'Misión cumplida. Aunque... seguro que aún queda alguien con quien charlar.'
+      : 'No puedes irte todavía: la agente misteriosa sigue sin saber quién es.'));
+  }
+  if (DESCRIPTIONS[t]) return runScript(() => say('', DESCRIPTIONS[t]));
+}
+
+async function useCoffee() {
+  if (has('cafe')) return say('', 'Ya llevas un café en la mano. Mejor no abusar.');
+  if (S.f.palaGiven) return say('', 'La máquina está vacía. Alguien (Martín) se ha bebido todo el café.');
+  await say('', 'La máquina hace ruidos sospechosos... ¡y sale un café!');
+  give('cafe');
+  await got('cafe');
+}
+
+async function useSafe() {
+  if (S.done) return say('', 'La caja fuerte está vacía. Los informes ya los tienes tú.');
+  await say('', 'Una caja fuerte con un teclado de cuatro cifras.');
+  const code = await askCode();
+  if (code === null) return;
+  if (code !== CONFIG.code) {
+    await say('', 'BIIIP. La caja parpadea en rojo. Combinación incorrecta.');
+    if (digitsFound() < 4) await say('', 'Quizá te falten cifras. Revisa tu libreta con el botón B.');
+    return;
+  }
+  await say('', 'Clic. La puerta de la caja fuerte se abre...');
+  give('informes');
+  await got('informes');
+  S.done = true;
+  S.f.yolyKnown = true;
+  save();
+  await say('', 'Hojeas los informes. En la primera página hay una foto de la agente misteriosa, con su sombrero y todo.');
+  await say('', 'INFORME CONFIDENCIAL\nIdentidad: YOLY SAA\nProfesión: cantante\nGira: «Ojo de pez»');
+  await say('', 'Misión asignada: invitar a la agente Aiara a su concierto.');
+  await say('', 'Se oyen pasos detrás de ti...');
+  const yoly = NPCS.find(n => n.id === 'yoly');
+  placeYoly();
+  yoly.dir = 'right';
+  P.dir = 'left';
+  await yolyInvite(yoly);
+}
+
+// La agente misteriosa lee los informes, recuerda quién es y te invita al concierto.
+async function yolyInvite(me) {
+  await say(me, '¿Son esos los informes? ¡Déjame ver!');
+  await say(me, '¡Pues claro! ¡Ya me acuerdo de todo! Soy Yoly Saa. ¡Por eso no se me iba la canción!');
+  await say(me, 'Y ahora sé a qué había venido: a buscarte a ti, Aiara.');
+  await say(me, 'Quiero invitarte a mi concierto: el 13 de mayo de 2027, en La Nau, en Barcelona. ¿Te vienes?');
+  irAlPremio();
+}
+
+function placeYoly() {
+  const yoly = NPCS.find(n => n.id === 'yoly');
+  const [x, y] = S.f.yolyKnown ? [27, 2] : [7, 16];
+  yoly.x = yoly.fx = yoly.homeX = x;
+  yoly.y = yoly.fy = yoly.homeY = y;
+  yoly.t = 1;
+}
+
+function irAlPremio() {
+  try { localStorage.setItem(PROGRESO, 'premio'); } catch (e) { /* sin almacenamiento */ }
+  save();
+  showEnding();
+  setTimeout(() => { location.href = '/'; }, 1800);
+}
+
+/* =====================================================================
+   TECLADO DE LA CAJA FUERTE
+   ===================================================================== */
+const kp = document.getElementById('keypad');
+const kpDisplay = document.getElementById('kp-display');
+const kpKeys = document.getElementById('kp-keys');
+let kpValue = '', kpResolve = null;
+
+['1', '2', '3', '4', '5', '6', '7', '8', '9', '←', '0', 'OK'].forEach(k => {
+  const b = document.createElement('button');
+  b.textContent = k;
+  if (k === 'OK') b.className = 'ok';
+  b.addEventListener('click', () => {
+    if (k === '←') kpValue = kpValue.slice(0, -1);
+    else if (k === 'OK') { if (kpValue.length === 4) closeKeypad(kpValue); return; }
+    else if (kpValue.length < 4) kpValue += k;
+    drawKeypad();
+  });
+  kpKeys.appendChild(b);
+});
+document.getElementById('kp-cancel').addEventListener('click', () => closeKeypad(null));
+function drawKeypad() {
+  kpDisplay.innerHTML = [0, 1, 2, 3].map(i => `<span>${kpValue[i] || ''}</span>`).join('');
+}
+function askCode() {
+  kpValue = '';
+  drawKeypad();
+  dlg.hidden = true;
+  kp.hidden = false;
+  return new Promise(r => { kpResolve = r; });
+}
+function closeKeypad(v) {
+  kp.hidden = true;
+  const r = kpResolve;
+  kpResolve = null;
+  if (r) r(v);
+}
+
+/* =====================================================================
+   LIBRETA (MENÚ) Y FINAL
+   ===================================================================== */
+const menu = document.getElementById('menu');
+function updateHud() {
+  document.getElementById('hud-digits').textContent =
+    S && S.items.libreta ? S.digits.map(d => d === null ? '_' : d).join(' ') : '';
+}
+function openMenu() {
+  if (!S.items.libreta) {
+    runScript(() => say('', 'Todavía no tienes la libreta. Rosana, en recepción, te la dará.'));
+    return;
+  }
+  held = null;
+  let mission;
+  if (S.done) mission = '¡Misión cumplida! La agente misteriosa era Yoly Saa y te ha invitado a su concierto.';
+  else if (digitsFound() === 4) mission = 'Tienes las cuatro cifras. Ve a la caja fuerte del laboratorio (arriba a la derecha).';
+  else mission = 'Consigue las cuatro cifras de la caja fuerte del laboratorio y consigue los informes para descubrir quién es la agente misteriosa. Ayuda al equipo y te contarán lo que vieron.';
+  document.getElementById('menu-mission').textContent = mission;
+  document.getElementById('menu-digits').innerHTML = S.digits.map(d => `<span>${d === null ? '?' : d}</span>`).join('');
+  const items = Object.keys(S.items).filter(k => ITEM_NAMES[k]);
+  document.getElementById('menu-items').innerHTML = items.map(k => `<li>${ITEM_NAMES[k]}</li>`).join('');
+  const met = NPCS.filter(n => S.met[n.id] && !n.hiddenFromFiles);
+  document.getElementById('menu-people').innerHTML = met.length
+    ? met.map(n => `<li><b>${n.name}</b> · ${n.role}<small>${n.trait}</small></li>`).join('')
+    : '<li>Aún no has hablado con nadie.</li>';
+  menu.hidden = false;
+}
+document.getElementById('menu-close').addEventListener('click', () => { menu.hidden = true; });
+document.getElementById('menu-reset').addEventListener('click', () => {
+  if (!confirm('¿Seguro que quieres borrar la partida y empezar de cero?')) return;
+  localStorage.removeItem(SAVE_KEY);
+  location.reload();
+});
+
+function showEnding() {
+  document.getElementById('end-title').textContent = 'INVITACIÓN RECIBIDA';
+  document.getElementById('end-text').textContent = 'Abriendo tu entrada…';
+  document.getElementById('ending').hidden = false;
+}
+
+/* =====================================================================
+   CONTROLES
+   ===================================================================== */
+let held = null;
+const overlayOpen = () => !menu.hidden || !kp.hidden || !document.getElementById('ending').hidden ||
+  !document.getElementById('title').hidden;
+
+function pressA() {
+  if (typing) return finishTyping();
+  if (choice) return pick(choice.sel);
+  if (waitA) { const r = waitA; waitA = null; return r(); }
+  if (!busy && !overlayOpen() && P.t >= 1) interact();
+}
+function pressB() {
+  if (!menu.hidden) { menu.hidden = true; return; }
+  if (busy || overlayOpen()) return;
+  openMenu();
+}
+function pressDir(d) {
+  if (choice && (d === 'up' || d === 'down')) {
+    const n = choice.buttons.length;
+    choice.sel = (choice.sel + (d === 'down' ? 1 : n - 1)) % n;
+    markChoice();
+    return;
+  }
+  held = d;
+}
+
+document.querySelectorAll('#dpad button').forEach(b => {
+  const d = b.dataset.dir;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('on'); pressDir(d); });
+  const up = () => { b.classList.remove('on'); if (held === d) held = null; };
+  b.addEventListener('pointerup', up);
+  b.addEventListener('pointerleave', up);
+  b.addEventListener('pointercancel', up);
+});
+[['btn-a', pressA], ['btn-b', pressB]].forEach(([id, fn]) => {
+  const b = document.getElementById(id);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('on'); fn(); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => b.classList.remove('on')));
+});
+document.getElementById('dialog').addEventListener('pointerdown', e => { if (!choice) { e.preventDefault(); pressA(); } });
+
+const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (KEYS[e.key]) { e.preventDefault(); if (!e.repeat) pressDir(KEYS[e.key]); }
+  else if ((e.key === ' ' || e.key === 'Enter' || e.key === 'z') && !e.repeat) { e.preventDefault(); pressA(); }
+  else if ((e.key === 'x' || e.key === 'Escape') && !e.repeat) pressB();
+});
+document.addEventListener('keyup', e => { if (KEYS[e.key] === held) held = null; });
+window.addEventListener('blur', () => { held = null; });
+
+/* =====================================================================
+   BUCLE PRINCIPAL
+   ===================================================================== */
+let last = performance.now(), running = false;
+function update(dt, now) {
+  if (P.t < 1) {
+    P.t += dt / MOVE_MS;
+    if (P.t >= 1) { P.t = 1; if (!held) save(); }
+  }
+  if (P.t >= 1 && held && !busy && !overlayOpen()) {
+    const [dx, dy] = DIRS[held];
+    if (free(P.x + dx, P.y + dy)) startMove(P, held);
+    else P.dir = held;
+  }
+  NPCS.forEach(n => {
+    if (n.t < 1) { n.t = Math.min(1, n.t + dt / 260); return; }
+    if (!n.wander || busy || !isHere(n)) return;
+    if (!n.next) n.next = now + 1500 + Math.random() * 2500;
+    if (now < n.next) return;
+    n.next = now + 1500 + Math.random() * 2500;
+    const dirs = Object.keys(DIRS);
+    const d = dirs[Math.floor(Math.random() * 4)];
+    const [dx, dy] = DIRS[d];
+    const nx = n.x + dx, ny = n.y + dy;
+    if (Math.abs(nx - n.homeX) + Math.abs(ny - n.homeY) <= n.wander && free(nx, ny)) startMove(n, d);
+    else n.dir = d;
+  });
+}
+function loop(now) {
+  const dt = Math.min(50, now - last);
+  last = now;
+  update(dt, now);
+  render(now);
+  requestAnimationFrame(loop);
+}
+
+/* =====================================================================
+   ARRANQUE: LOGIN → PORTADA → JUEGO
+   ===================================================================== */
+function startGame(state, isNew) {
+  S = state;
+  P.x = P.fx = S.x; P.y = P.fy = S.y; P.dir = S.dir; P.t = 1;
+  placeCat();
+  placeYoly();
+  document.getElementById('title').hidden = true;
+  updateHud();
+  if (!running) { running = true; requestAnimationFrame(loop); }
+  if (isNew) {
+    save();
+    runScript(async () => {
+      await say('ÁGUILA', 'Aiara, aquí Águila. La entrega del muelle 4 se ha complicado: los informes han acabado en la Clínica Capilar.');
+      await say('ÁGUILA', 'Te hemos infiltrado como nueva técnica. Tu contacto es Rosana, en el mostrador de recepción.');
+      await say('', 'Muévete con las flechas. Ponte delante de alguien y pulsa A para hablar.');
+    });
+  }
+}
+function showTitle() {
+  document.getElementById('title').hidden = false;
+  document.getElementById('btn-continue').hidden = !loadSave();
+}
+document.getElementById('btn-continue').addEventListener('click', () => startGame(Object.assign(freshState(), loadSave()), false));
+document.getElementById('btn-new').addEventListener('click', () => {
+  if (loadSave() && !confirm('Empezar de cero borrará la partida guardada. ¿Seguro?')) return;
+  startGame(freshState(), true);
+});
+
+// Solo se juega después de confirmar la entrega en el canal seguro (indicativo y muelle del audio).
+if (['juego', 'paquete', 'premio'].includes(leerProgreso())) showTitle();  // «paquete»: progreso antiguo
+else location.replace('/');
+</script>
+</body>
+</html>
