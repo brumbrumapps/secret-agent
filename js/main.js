@@ -113,7 +113,7 @@
     estado("estado", "Transmitiendo…");
     const ok = (await sha256(`${indicativo}|${muelle}`)) === HASH_CLAVE;
     if (ok) {
-      estado("estado", "Identidad confirmada. Abriendo la operación…");
+      estado("estado", "Identidad confirmada. Rumbo al muelle 4…");
       guardar("juego");
       setTimeout(() => location.assign("/juego/"), 1200);
       return;

@@ -147,15 +147,6 @@
   <div class="hint">A: hablar / examinar · B: libreta</div>
 </div>
 
-<div id="title" class="overlay" hidden>
-  <div class="card">
-    <div class="logo">💈</div>
-    <h1>OPERACIÓN FOLÍCULO</h1>
-    <div class="sub">UNA MISIÓN DE LA AGENTE AIARA</div>
-    <button class="btn" id="btn-continue" hidden>CONTINUAR</button>
-    <button class="btn" id="btn-new">NUEVA PARTIDA</button>
-  </div>
-</div>
 
 <div id="menu" class="overlay" hidden>
   <div class="card">
@@ -316,7 +307,7 @@ const NPCS = [
       if (!S.f.briefed) {
         await say(me, '¡Aiara! Por fin. Ya sabes que yo me entero de todo... por eso el Cuartel General me ha hecho tu contacto.');
         await say(me, 'Tenemos un caso rarísimo: esta mañana ha aparecido una agente en la sala de espera... y no recuerda quién es.');
-        await say(me, 'Los informes de la entrega del muelle 4 están en la caja fuerte del laboratorio. Ahí tiene que poner quién es ella.');
+        await say(me, 'La entrega del muelle 4 eran unos informes, y están en la caja fuerte del laboratorio. Ahí tiene que poner quién es ella.');
         await say(me, 'El problema: alguien se ha colado y ha cambiado la combinación. Por suerte, cuatro compañeros vieron algo y cada uno recuerda una cifra.');
         await say(me, 'Pero hoy van todos de cabeza: tendrás que echarles una mano para que te lo cuenten.');
         await say(me, 'Ah, y el laboratorio se abre con tarjeta. El Dr. Alonso tiene una.');
@@ -530,7 +521,7 @@ const NPCS = [
     get trait() {
       return S.f.yolyKnown
         ? 'Había venido a la clínica para invitarte a su concierto: 13 de mayo de 2027, La Nau, Barcelona.'
-        : 'No recuerda quién es. Tararea todo el rato una canción que no se le va de la cabeza.';
+        : 'No recuerda quién es ni a qué ha venido a la clínica.';
     },
     x: 7, y: 16, dir: 'down',
     look: { skin: '#f1c7a5', hair: '#3a2416', style: 'long', top: '#b8935f', topD: '#8f6f45', legs: '#2b2b2b',
@@ -543,7 +534,7 @@ const NPCS = [
       }
       S.f.yolyMet = true;
       await say(me, 'Hola... ¿Tú me conoces? Me he despertado en esta sala de espera y no recuerdo nada.');
-      await say(me, 'Ni siquiera mi nombre. Solo tengo una canción en la cabeza que no se me va... ♪ La-ra-ra ♪');
+      await say(me, 'Ni siquiera mi nombre, ni qué hago en el muelle 4.');
       await say(me, 'Rosana dice que en la caja fuerte del laboratorio hay unos informes. Si los consigues, quizá sepamos quién soy.');
     },
   },
@@ -1081,7 +1072,7 @@ async function useSafe() {
 // La agente misteriosa lee los informes, recuerda quién es y te invita al concierto.
 async function yolyInvite(me) {
   await say(me, '¿Son esos los informes? ¡Déjame ver!');
-  await say(me, '¡Pues claro! ¡Ya me acuerdo de todo! Soy Yoly Saa. ¡Por eso no se me iba la canción!');
+  await say(me, '¡Pues claro! ¡Ya me acuerdo de todo! Soy Yoly Saa.');
   await say(me, 'Y ahora sé a qué había venido: a buscarte a ti, Aiara.');
   await say(me, 'Quiero invitarte a mi concierto: el 13 de mayo de 2027, en La Nau, en Barcelona. ¿Te vienes?');
   irAlPremio();
@@ -1185,8 +1176,7 @@ function showEnding() {
    CONTROLES
    ===================================================================== */
 let held = null;
-const overlayOpen = () => !menu.hidden || !kp.hidden || !document.getElementById('ending').hidden ||
-  !document.getElementById('title').hidden;
+const overlayOpen = () => !menu.hidden || !kp.hidden || !document.getElementById('ending').hidden;
 
 function pressA() {
   if (typing) return finishTyping();
@@ -1278,31 +1268,23 @@ function startGame(state, isNew) {
   P.x = P.fx = S.x; P.y = P.fy = S.y; P.dir = S.dir; P.t = 1;
   placeCat();
   placeYoly();
-  document.getElementById('title').hidden = true;
   updateHud();
   if (!running) { running = true; requestAnimationFrame(loop); }
   if (isNew) {
     save();
     runScript(async () => {
-      await say('ÁGUILA', 'Aiara, aquí Águila. La entrega del muelle 4 se ha complicado: los informes han acabado en la Clínica Capilar.');
-      await say('ÁGUILA', 'Te hemos infiltrado como nueva técnica. Tu contacto es Rosana, en el mostrador de recepción.');
+      await say('ÁGUILA', 'Aiara, aquí Águila. Bienvenida al muelle 4. No es un muelle cualquiera: aquí se esconde una clínica capilar.');
+      await say('ÁGUILA', 'La entrega es dentro. Te hemos infiltrado como nueva técnica y tu contacto es Rosana, en el mostrador de recepción.');
       await say('', 'Muévete con las flechas. Ponte delante de alguien y pulsa A para hablar.');
     });
   }
 }
-function showTitle() {
-  document.getElementById('title').hidden = false;
-  document.getElementById('btn-continue').hidden = !loadSave();
-}
-document.getElementById('btn-continue').addEventListener('click', () => startGame(Object.assign(freshState(), loadSave()), false));
-document.getElementById('btn-new').addEventListener('click', () => {
-  if (loadSave() && !confirm('Empezar de cero borrará la partida guardada. ¿Seguro?')) return;
-  startGame(freshState(), true);
-});
-
 // Solo se juega después de confirmar la entrega en el canal seguro (indicativo y muelle del audio).
-if (['juego', 'paquete', 'premio'].includes(leerProgreso())) showTitle();  // «paquete»: progreso antiguo
-else location.replace('/');
+// El juego arranca solo: sigue la partida guardada o empieza una nueva.
+if (['juego', 'paquete', 'premio'].includes(leerProgreso())) {  // «paquete»: progreso antiguo
+  const saved = loadSave();
+  startGame(saved ? Object.assign(freshState(), saved) : freshState(), !saved);
+} else location.replace('/');
 </script>
 </body>
 </html>
